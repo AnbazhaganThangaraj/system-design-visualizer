@@ -1,0 +1,143 @@
+import { estimates } from "./01-foundations/estimates";
+import { latencyThroughput } from "./01-foundations/latencyThroughput";
+import { requestLifecycle } from "./01-foundations/requestLifecycle";
+import { autoScaling } from "./02-scaling/autoScaling";
+import { stateless } from "./02-scaling/stateless";
+import { cacheInvalidation } from "./03-data/cacheInvalidation";
+import { consistentHashing } from "./03-data/consistentHashing";
+import { indexes } from "./03-data/indexes";
+import { objectStorage } from "./03-data/objectStorage";
+import { replication } from "./03-data/replication";
+import { searchIndexes } from "./03-data/searchIndexes";
+import { sharding } from "./03-data/sharding";
+import { sqlNosql } from "./03-data/sqlNosql";
+import { transactions } from "./03-data/transactions";
+import { pubSub } from "./04-communication/pubSub";
+import { syncAsync } from "./04-communication/syncAsync";
+import { websockets } from "./04-communication/websockets";
+import { cdn } from "./02-scaling/cdn";
+import { loadBalancing } from "./02-scaling/loadBalancing";
+import { singleServer } from "./02-scaling/singleServer";
+import { caching } from "./03-data/caching";
+import { readReplicas } from "./03-data/readReplicas";
+import { messageQueues } from "./04-communication/messageQueues";
+import { rateLimiting } from "./05-reliability/rateLimiting";
+import { redundancy } from "./05-reliability/redundancy";
+import { timeoutsRetries } from "./05-reliability/timeoutsRetries";
+import { isLesson, type Lesson, type LessonStub, type Module } from "./types";
+
+const stub = (id: string, title: string): LessonStub => ({ id, title, comingSoon: true });
+
+export const modules: Module[] = [
+  {
+    id: "01-foundations",
+    number: "01",
+    title: "Foundations",
+    color: "text-amber-400",
+    lessons: [requestLifecycle, latencyThroughput, estimates],
+  },
+  {
+    id: "02-scaling",
+    number: "02",
+    title: "Scaling",
+    color: "text-emerald-400",
+    lessons: [singleServer, loadBalancing, stateless, autoScaling, cdn],
+  },
+  {
+    id: "03-data",
+    number: "03",
+    title: "Data & Storage",
+    color: "text-violet-400",
+    lessons: [
+      sqlNosql,
+      indexes,
+      caching,
+      cacheInvalidation,
+      replication,
+      readReplicas,
+      sharding,
+      consistentHashing,
+      transactions,
+      objectStorage,
+      searchIndexes,
+    ],
+  },
+  {
+    id: "04-communication",
+    number: "04",
+    title: "Communication",
+    color: "text-orange-400",
+    lessons: [syncAsync, messageQueues, pubSub, websockets],
+  },
+  {
+    id: "05-reliability",
+    number: "05",
+    title: "Reliability",
+    color: "text-sky-400",
+    lessons: [redundancy, rateLimiting, timeoutsRetries, stub("observability", "Observability")],
+  },
+  {
+    id: "06-architecture",
+    number: "06",
+    title: "Architecture",
+    color: "text-teal-400",
+    lessons: [
+      stub("monolith-microservices", "Monolith vs microservices"),
+      stub("api-gateway", "API gateway & BFF"),
+      stub("event-driven", "Event-driven & CQRS"),
+      stub("consensus", "Consensus & leader election (Raft)"),
+    ],
+  },
+  {
+    id: "07-security",
+    number: "07",
+    title: "Security",
+    color: "text-rose-400",
+    lessons: [
+      stub("auth", "Authentication & authorization"),
+      stub("tls", "TLS & encryption"),
+      stub("ddos", "DDoS & abuse protection"),
+    ],
+  },
+  {
+    id: "08-shipping",
+    number: "08",
+    title: "Shipping",
+    color: "text-lime-400",
+    lessons: [
+      stub("deployments", "Deployments: rolling, blue-green, canary"),
+      stub("feature-flags", "Feature flags & rollback"),
+    ],
+  },
+  {
+    id: "09-whole-systems",
+    number: "09",
+    title: "Whole Systems",
+    color: "text-slate-400",
+    lessons: [
+      stub("url-shortener", "URL shortener"),
+      stub("chat", "Chat app"),
+      stub("news-feed", "News feed"),
+      stub("video-streaming", "Video streaming"),
+    ],
+  },
+];
+
+/** Built lessons in course order. */
+export const lessons: Lesson[] = modules.flatMap((m) => m.lessons.filter(isLesson));
+
+export const totalLessons = modules.reduce((n, m) => n + m.lessons.length, 0);
+
+export function getLesson(id: string | undefined): Lesson | undefined {
+  return lessons.find((l) => l.id === id);
+}
+
+export function moduleOf(lesson: Lesson): Module {
+  return modules.find((m) => m.id === lesson.moduleId)!;
+}
+
+/** Previous and next built lessons, for "Next lesson" links. */
+export function neighbours(lesson: Lesson): { prev?: Lesson; next?: Lesson } {
+  const i = lessons.indexOf(lesson);
+  return { prev: lessons[i - 1], next: lessons[i + 1] };
+}

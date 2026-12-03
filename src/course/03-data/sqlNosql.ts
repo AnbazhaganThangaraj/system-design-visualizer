@@ -1,0 +1,166 @@
+import { hottest, latency, successRate, throughput } from "../metrics";
+import type { Lesson } from "../types";
+
+const nosql = { capacity: 6, serviceMs: 100, queueLimit: 10 };
+
+export const sqlNosql: Lesson = {
+  id: "sql-nosql",
+  moduleId: "03-data",
+  title: "SQL vs NoSQL",
+  summary:
+    "One flexible relational database versus a cluster partitioned by key, and what each is good at.",
+  promise:
+    "One flexible relational database versus a cluster split by key: what each is good at, and what it costs.",
+  minutes: 8,
+  level: "intermediate",
+  objectives: [
+    { id: "sql", text: "What a single relational database gives you, and its ceiling" },
+    { id: "partition", text: "How key-partitioned NoSQL stores scale out" },
+    { id: "access", text: "Why cross-partition queries are expensive" },
+  ],
+  metrics: [
+    successRate(),
+    latency("p95", 2500, 3500),
+    hottest(["sql", "n1", "n2", "n3"], "Busiest DB node"),
+    throughput(),
+  ],
+  nodes: [
+    {
+      id: "app",
+      type: "client",
+      label: "App servers",
+      pos: [100, 210],
+      props: { rps: 12, keys: 600, zipf: 0.6, writeRatio: 0.3 },
+    },
+    {
+      id: "router",
+      type: "loadBalancer",
+      label: "DB driver",
+      pos: [320, 210],
+      props: { strategy: "hash", keys: 600, scatterRatio: 0 },
+    },
+    {
+      id: "sql",
+      type: "service",
+      label: "SQL database",
+      pos: [610, 210],
+      props: { capacity: 6, serviceMs: 250, queueLimit: 10 },
+    },
+    {
+      id: "n1",
+      type: "service",
+      label: "NoSQL node 1",
+      pos: [610, 75],
+      props: { ...nosql, hidden: true },
+    },
+    {
+      id: "n2",
+      type: "service",
+      label: "NoSQL node 2",
+      pos: [610, 210],
+      props: { ...nosql, hidden: true },
+    },
+    {
+      id: "n3",
+      type: "service",
+      label: "NoSQL node 3",
+      pos: [610, 345],
+      props: { ...nosql, hidden: true },
+    },
+  ],
+  edges: [
+    ["app", "router"],
+    ["router", "sql"],
+    ["router", "n1"],
+    ["router", "n2"],
+    ["router", "n3"],
+  ],
+  controls: [
+    { kind: "slider", target: "app.rps", label: "Queries", min: 0, max: 60, unit: "req/s" },
+    { kind: "toggle", target: "sql.hidden", label: "SQL database", invert: true },
+    {
+      kind: "toggle",
+      target: "n1.hidden",
+      label: "NoSQL cluster",
+      invert: true,
+      also: ["n2.hidden", "n3.hidden"],
+    },
+    {
+      kind: "slider",
+      target: "router.scatterRatio",
+      label: "Queries spanning all nodes",
+      min: 0,
+      max: 1,
+      step: 0.05,
+    },
+  ],
+  steps: [
+    {
+      kind: "concept",
+      short: "SQL",
+      title: "One relational database",
+      text: "A SQL database keeps everything in one place with a schema, joins and transactions. Any question can be answered with one query. At 12 queries a second it's comfortable.",
+      highlight: ["sql"],
+      set: {
+        "app.rps": 12,
+        "sql.hidden": false,
+        "n1.hidden": true,
+        "n2.hidden": true,
+        "n3.hidden": true,
+        "router.scatterRatio": 0,
+      },
+      covers: ["sql"],
+    },
+    {
+      kind: "problem",
+      short: "Ceiling",
+      title: "Hitting the ceiling",
+      text: "Traffic triples to 36 queries a second, a third of them writes. Replicas could help with reads, but every write still lands on one machine, and it's overloaded.",
+      highlight: ["sql"],
+      set: { "app.rps": 36 },
+      covers: ["sql"],
+      changes: [{ kind: "changed", text: "Queries 12 → 36 per second" }],
+    },
+    {
+      kind: "technique",
+      short: "Partition",
+      title: "A NoSQL cluster partitioned by key",
+      text: "A key-value or document store (DynamoDB, Cassandra, MongoDB) splits data across nodes by key. Each query for one key goes to one node, so reads and writes both spread out. Add nodes to add capacity.",
+      highlight: ["n1", "n2", "n3"],
+      set: { "sql.hidden": true, "n1.hidden": false, "n2.hidden": false, "n3.hidden": false },
+      covers: ["partition"],
+      changes: [
+        { kind: "removed", text: "SQL database" },
+        { kind: "added", text: "3-node NoSQL cluster, split by key" },
+      ],
+    },
+    {
+      kind: "problem",
+      short: "Cross-key",
+      title: "Queries that span every node",
+      text: 'Now 40% of reads ask questions like "all orders over $100 this week", which aren\'t tied to one key. They have to ask every node and wait for the slowest answer, so each of those queries costs three times the work and load on every node jumps.',
+      highlight: ["router", "n1", "n2", "n3"],
+      set: { "router.scatterRatio": 0.4 },
+      covers: ["access"],
+      changes: [{ kind: "changed", text: "40% of reads span all nodes" }],
+      goodToKnow:
+        "In NoSQL you design tables around your queries: store data the way you'll read it, even if that means duplicating it.",
+    },
+    {
+      kind: "tradeoff",
+      short: "Model it",
+      title: "Model for your access patterns",
+      text: 'Duplicate data so most reads hit one key (keep an "orders by week" table updated alongside each order), and cross-node queries drop to 5%. The cluster is fast again, at the cost of extra writes and more design work up front.',
+      highlight: ["router"],
+      set: { "router.scatterRatio": 0.05 },
+      covers: ["access"],
+      changes: [{ kind: "changed", text: "Cross-node reads 40% → 5%" }],
+    },
+    {
+      kind: "recap",
+      short: "Recap",
+      title: "Recap",
+      text: "SQL gives flexible queries, joins and transactions on one machine: start there. Key-partitioned NoSQL scales reads and writes horizontally, but only for queries you planned for. Many systems use both.",
+    },
+  ],
+};

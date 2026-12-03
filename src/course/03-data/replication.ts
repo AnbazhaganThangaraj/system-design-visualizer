@@ -1,0 +1,180 @@
+import { counter, latency, propValue, successRate } from "../metrics";
+import type { Lesson } from "../types";
+
+const db = { capacity: 10, serviceMs: 100, queueLimit: 20, down: false };
+
+export const replication: Lesson = {
+  id: "replication",
+  moduleId: "03-data",
+  title: "Replication",
+  summary:
+    "Keep copies of your database, fail over when the primary dies, and choose between speed and losing data.",
+  promise:
+    "Keep copies of the database, fail over when the primary dies, and choose between speed and never losing data.",
+  minutes: 9,
+  level: "intermediate",
+  objectives: [
+    { id: "copies", text: "Why databases keep replicas" },
+    { id: "failover", text: "Failover: promoting a replica" },
+    { id: "async-sync", text: "Async vs sync replication: speed vs lost writes" },
+  ],
+  metrics: [
+    successRate(),
+    counter("lostWrites", "Lost writes"),
+    propValue("router.primary", "Current primary", { p: "Node A", r1: "Node B", r2: "Node C" }),
+    latency("p95", 1500, 2500),
+  ],
+  nodes: [
+    {
+      id: "app",
+      type: "client",
+      label: "App",
+      pos: [100, 210],
+      props: { rps: 10, keys: 200, zipf: 0, writeRatio: 0.5 },
+    },
+    {
+      id: "router",
+      type: "loadBalancer",
+      label: "DB router",
+      pos: [320, 210],
+      props: {
+        primary: "p",
+        healthChecks: true,
+        strategy: "round-robin",
+        autoFailover: false,
+        failoverMs: 3000,
+      },
+    },
+    {
+      id: "p",
+      type: "service",
+      label: "Node A",
+      pos: [610, 75],
+      props: { ...db, replication: "async", syncWaitMs: 300 },
+    },
+    {
+      id: "r1",
+      type: "service",
+      label: "Node B",
+      pos: [610, 210],
+      props: { ...db, replicaOf: "p", lagMs: 1000 },
+    },
+    {
+      id: "r2",
+      type: "service",
+      label: "Node C",
+      pos: [610, 345],
+      props: { ...db, replicaOf: "p", lagMs: 1000 },
+    },
+  ],
+  edges: [
+    ["app", "router"],
+    ["router", "p"],
+    ["router", "r1"],
+    ["router", "r2"],
+  ],
+  controls: [
+    { kind: "toggle", target: "p.down", label: "Node A online", invert: true },
+    { kind: "toggle", target: "router.autoFailover", label: "Automatic failover" },
+    {
+      kind: "slider",
+      target: "router.failoverMs",
+      label: "Failover after",
+      min: 500,
+      max: 10_000,
+      step: 500,
+      unit: "ms",
+    },
+    {
+      kind: "select",
+      target: "p.replication",
+      label: "Replication",
+      options: [
+        { value: "async", label: "Asynchronous" },
+        { value: "sync", label: "Synchronous" },
+      ],
+    },
+    {
+      kind: "slider",
+      target: "r1.lagMs",
+      label: "Replica lag",
+      min: 0,
+      max: 5000,
+      step: 250,
+      unit: "ms",
+      also: ["r2.lagMs"],
+    },
+  ],
+  steps: [
+    {
+      kind: "concept",
+      short: "Copies",
+      title: "One primary, two replicas",
+      text: "Node A is the primary: it takes every write and streams changes to Nodes B and C, which serve reads. Replication is asynchronous: A confirms a write straight away and the replicas catch up about 1 s later.",
+      highlight: ["p", "r1", "r2"],
+      set: {
+        "router.primary": "p",
+        "p.replicaOf": "",
+        "r1.replicaOf": "p",
+        "r2.replicaOf": "p",
+        "p.down": false,
+        "router.autoFailover": false,
+        "router.failoverMs": 3000,
+        "p.replication": "async",
+        "r1.lagMs": 1000,
+        "r2.lagMs": 1000,
+      },
+      covers: ["copies"],
+    },
+    {
+      kind: "problem",
+      short: "Crash",
+      title: "The primary crashes",
+      text: "Node A dies. Reads still work from the replicas, but every write fails: nobody is allowed to accept them. Worse, writes A confirmed in its last second never reached the replicas. They're gone (Lost writes).",
+      highlight: ["p"],
+      set: { "p.down": true },
+      covers: ["copies", "async-sync"],
+      changes: [{ kind: "removed", text: "Node A (crashed)" }],
+    },
+    {
+      kind: "technique",
+      short: "Failover",
+      title: "Automatic failover",
+      text: 'Turn on failover. After 3 s without the primary, the router promotes Node B: it becomes the new primary, Node C follows it, and writes work again. Watch "Current primary" change.',
+      highlight: ["router", "r1"],
+      set: { "router.autoFailover": true },
+      covers: ["failover"],
+      changes: [{ kind: "added", text: "Automatic failover after 3 s" }],
+      goodToKnow:
+        "Failover is risky if the old primary is only slow, not dead: two nodes may both accept writes (split brain). Real systems use consensus or fencing to make sure only one primary exists.",
+    },
+    {
+      kind: "tradeoff",
+      short: "Sync",
+      title: "Synchronous replication",
+      text: "Back to a healthy Node A, now replicating synchronously: it only confirms a write after a replica has it. Every write takes about 300 ms longer. Crash Node A in the sandbox: failover still happens, but this time no writes are lost.",
+      highlight: ["p"],
+      set: {
+        "router.primary": "p",
+        "p.replicaOf": "",
+        "r1.replicaOf": "p",
+        "r2.replicaOf": "p",
+        "p.down": false,
+        "p.replication": "sync",
+      },
+      covers: ["async-sync"],
+      changes: [
+        { kind: "added", text: "Node A back as primary" },
+        { kind: "changed", text: "Replication: async → sync" },
+      ],
+      goodToKnow:
+        "A common middle ground is semi-synchronous: wait for one replica (often in the same region), and replicate to the rest asynchronously.",
+    },
+    {
+      kind: "recap",
+      short: "Recap",
+      title: "Recap",
+      text: "Replicas keep copies so a primary failure doesn't lose the database. Failover promotes a replica, which takes seconds and must be done carefully. Async replication is fast but loses the last few writes on a crash; sync replication loses nothing but makes every write slower.",
+    },
+  ],
+};

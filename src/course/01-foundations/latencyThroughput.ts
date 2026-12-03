@@ -1,0 +1,123 @@
+import { busy, latency, throughput } from "../metrics";
+import type { Lesson } from "../types";
+
+export const latencyThroughput: Lesson = {
+  id: "latency-throughput",
+  moduleId: "01-foundations",
+  title: "Latency vs throughput",
+  summary:
+    "How fast one request is, versus how many you can handle, and why latency explodes near capacity.",
+  promise:
+    "How fast one request is versus how many you can handle, and why latency explodes near full capacity.",
+  minutes: 7,
+  level: "beginner",
+  networkMsPerPx: 0.3,
+  objectives: [
+    { id: "defs", text: "Latency and throughput, and how they differ" },
+    { id: "queueing", text: "Why latency climbs steeply near full capacity" },
+    { id: "levers", text: "More workers vs faster work" },
+  ],
+  metrics: [
+    latency("p50", 600, 1200),
+    latency("p95", 800, 2000),
+    throughput("Throughput"),
+    busy("server", "Server workers"),
+  ],
+  nodes: [
+    { id: "users", type: "client", label: "Users", pos: [150, 210], props: { rps: 4 } },
+    {
+      id: "server",
+      type: "server",
+      label: "Server",
+      pos: [600, 210],
+      props: { capacity: 4, serviceMs: 200, queueLimit: 40 },
+    },
+  ],
+  edges: [["users", "server"]],
+  controls: [
+    { kind: "slider", target: "users.rps", label: "Requests", min: 0, max: 50, unit: "req/s" },
+    { kind: "slider", target: "server.capacity", label: "Workers", min: 1, max: 16 },
+    {
+      kind: "slider",
+      target: "server.serviceMs",
+      label: "Work per request",
+      min: 50,
+      max: 1000,
+      step: 25,
+      unit: "ms",
+    },
+  ],
+  steps: [
+    {
+      kind: "concept",
+      short: "Idle",
+      title: "Latency: how long one request takes",
+      text: "The server has 4 workers and each request takes 200 ms. At 4 requests a second it's mostly idle, so a request takes about 200 ms plus the network trip. That's latency.",
+      highlight: ["server"],
+      set: { "users.rps": 4, "server.capacity": 4, "server.serviceMs": 200 },
+      covers: ["defs"],
+    },
+    {
+      kind: "concept",
+      short: "Capacity",
+      title: "Throughput: how many per second",
+      text: "4 workers ÷ 0.2 s = at most 20 requests a second. That's the server's throughput limit. At 14 a second (70% busy) latency is still close to the minimum.",
+      highlight: ["server"],
+      set: { "users.rps": 14 },
+      covers: ["defs"],
+      changes: [{ kind: "changed", text: "Requests 4 → 14 per second" }],
+    },
+    {
+      kind: "problem",
+      short: "Near full",
+      title: "Near full, queues explode",
+      text: "At 19 a second the server is 95% busy. Requests often arrive while every worker is busy, so they wait. p95 shoots up even though nothing is broken yet.",
+      highlight: ["server"],
+      set: { "users.rps": 19 },
+      covers: ["queueing"],
+      changes: [{ kind: "changed", text: "Requests 14 → 19 per second" }],
+      goodToKnow:
+        "Waiting time grows roughly with 1 ÷ (1 − utilisation): at 50% busy requests wait about one service time, at 90% about nine, at 99% about ninety. That's why teams aim for 60–70% at peak.",
+    },
+    {
+      kind: "problem",
+      short: "Over",
+      title: "Over capacity",
+      text: "At 25 a second more arrives than can be served. Throughput stays stuck at 20, the queue fills, and the rest are dropped.",
+      highlight: ["server"],
+      set: { "users.rps": 25 },
+      covers: ["queueing"],
+      changes: [{ kind: "changed", text: "Requests 19 → 25 per second" }],
+    },
+    {
+      kind: "technique",
+      short: "More workers",
+      title: "More workers: more throughput",
+      text: "Double the workers to 8. Throughput can reach 40 a second, so 25 is easy again. But an idle request still takes 200 ms: more workers raise throughput, not speed.",
+      highlight: ["server"],
+      set: { "server.capacity": 8 },
+      covers: ["levers"],
+      changes: [{ kind: "changed", text: "Workers 4 → 8" }],
+    },
+    {
+      kind: "technique",
+      short: "Faster work",
+      title: "Faster work: both improve",
+      text: "Instead, make each request take 100 ms (better code, a cache, an index) with the original 4 workers. Latency halves and throughput doubles to 40 a second.",
+      highlight: ["server"],
+      set: { "server.capacity": 4, "server.serviceMs": 100 },
+      covers: ["levers"],
+      changes: [
+        { kind: "changed", text: "Workers 8 → 4" },
+        { kind: "changed", text: "Work per request 200 → 100 ms" },
+      ],
+    },
+    {
+      kind: "recap",
+      short: "Recap",
+      title: "Recap",
+      text: "Latency is time per request; throughput is requests per second, capped at workers ÷ time per request. Near the cap, queueing makes latency climb steeply, so leave headroom. Adding workers buys throughput; making work faster buys both.",
+      set: { "server.serviceMs": 200, "users.rps": 14 },
+    },
+  ],
+};

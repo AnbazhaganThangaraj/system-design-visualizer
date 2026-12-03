@@ -1,0 +1,161 @@
+import { hitRate, latency, loadOn, staleReads } from "../metrics";
+import type { Lesson } from "../types";
+
+export const cacheInvalidation: Lesson = {
+  id: "cache-invalidation",
+  moduleId: "03-data",
+  title: "Cache invalidation & eviction",
+  summary:
+    "Keep cached data fresh when it changes, and choose what to throw out when the cache is full.",
+  promise:
+    "Keep cached data fresh when the source changes, and decide what to throw out when the cache is full.",
+  minutes: 8,
+  level: "intermediate",
+  networkMsPerPx: 1,
+  objectives: [
+    { id: "stale", text: "How caches serve stale data after writes" },
+    { id: "invalidate", text: "TTL vs invalidate-on-write vs write-through" },
+    { id: "evict", text: "Eviction: LRU vs FIFO when the cache is full" },
+  ],
+  metrics: [
+    staleReads(),
+    hitRate("cache"),
+    loadOn("db", "Load on database"),
+    latency("p50", 900, 1500),
+  ],
+  nodes: [
+    {
+      id: "app",
+      type: "client",
+      label: "App",
+      pos: [120, 210],
+      props: { rps: 20, keys: 60, zipf: 0.8, writeRatio: 0.1 },
+    },
+    {
+      id: "cache",
+      type: "cache",
+      label: "Cache",
+      pos: [390, 210],
+      props: { enabled: true, size: 60, ttlMs: 60_000, invalidation: "none", eviction: "lru" },
+    },
+    {
+      id: "db",
+      type: "service",
+      label: "Database",
+      pos: [660, 210],
+      props: { capacity: 8, serviceMs: 200, queueLimit: 20 },
+    },
+  ],
+  edges: [
+    ["app", "cache"],
+    ["cache", "db"],
+  ],
+  controls: [
+    {
+      kind: "slider",
+      target: "app.writeRatio",
+      label: "Share of writes",
+      min: 0,
+      max: 0.5,
+      step: 0.05,
+    },
+    {
+      kind: "slider",
+      target: "cache.ttlMs",
+      label: "TTL",
+      min: 500,
+      max: 60_000,
+      step: 500,
+      unit: "ms",
+    },
+    {
+      kind: "select",
+      target: "cache.invalidation",
+      label: "On write",
+      options: [
+        { value: "none", label: "Do nothing (wait for TTL)" },
+        { value: "delete", label: "Delete the cached copy" },
+        { value: "update", label: "Write-through (update it)" },
+      ],
+    },
+    {
+      kind: "select",
+      target: "cache.eviction",
+      label: "Eviction",
+      options: [
+        { value: "lru", label: "Least recently used" },
+        { value: "fifo", label: "Oldest first (FIFO)" },
+      ],
+    },
+    { kind: "slider", target: "cache.size", label: "Cache size", min: 0, max: 60, unit: "keys" },
+  ],
+  steps: [
+    {
+      kind: "problem",
+      short: "Stale",
+      title: "Cached data goes stale",
+      text: "Product prices are cached for 60 s and nothing happens on writes. When a price changes in the database, the cache keeps serving the old one (violet) until it expires. Hit rate looks great; the data is wrong.",
+      highlight: ["cache"],
+      set: {
+        "app.writeRatio": 0.1,
+        "cache.ttlMs": 60_000,
+        "cache.invalidation": "none",
+        "cache.eviction": "lru",
+        "cache.size": 60,
+      },
+      covers: ["stale"],
+    },
+    {
+      kind: "tradeoff",
+      short: "Short TTL",
+      title: "A shorter TTL",
+      text: "Expire entries after 2 s. Stale reads drop, but more reads miss and go to the database. A TTL caps how stale data can be; it doesn't remove staleness.",
+      highlight: ["cache", "db"],
+      set: { "cache.ttlMs": 2000 },
+      covers: ["invalidate"],
+      changes: [{ kind: "changed", text: "TTL 60 s → 2 s" }],
+    },
+    {
+      kind: "technique",
+      short: "Delete",
+      title: "Delete on write",
+      text: "Back to a 60 s TTL, but every write now deletes the cached copy. The next read misses, fetches the new value and caches it. Stale reads almost disappear and the hit rate stays high.",
+      highlight: ["cache"],
+      set: { "cache.ttlMs": 60_000, "cache.invalidation": "delete" },
+      covers: ["invalidate"],
+      changes: [
+        { kind: "changed", text: "TTL 2 s → 60 s" },
+        { kind: "added", text: "Delete cached copy on every write" },
+      ],
+      goodToKnow:
+        "A small window remains: a read that misses just before a write can put the old value back. TTLs act as a safety net for races like this.",
+    },
+    {
+      kind: "technique",
+      short: "Write-through",
+      title: "Write-through",
+      text: "Writes now update the cache as well as the database, so the next read is a hit with the new value. Fresh data and fewer misses, at the cost of extra work on every write (and caching data that may never be read).",
+      highlight: ["cache"],
+      set: { "cache.invalidation": "update" },
+      covers: ["invalidate"],
+      changes: [{ kind: "changed", text: "On write: delete → update the cache" }],
+    },
+    {
+      kind: "concept",
+      short: "Eviction",
+      title: "When the cache is full: eviction",
+      text: "The cache now holds only 15 keys, so something must go when a new one arrives. LRU throws out what hasn't been read for longest, which keeps popular items. Switch to FIFO in the sandbox: it throws out the oldest entry even if it's the most popular, and the hit rate drops.",
+      highlight: ["cache"],
+      set: { "cache.size": 15 },
+      covers: ["evict"],
+      changes: [{ kind: "changed", text: "Cache size 60 → 15 keys" }],
+    },
+    {
+      kind: "recap",
+      short: "Recap",
+      title: "Recap",
+      text: "A cache is a copy, and copies go stale. TTLs cap the staleness; deleting or updating the cached copy on write removes most of it. When space runs out, LRU keeps what's popular. There are two hard things in computer science, and cache invalidation is one of them.",
+      set: { "cache.size": 60 },
+    },
+  ],
+};

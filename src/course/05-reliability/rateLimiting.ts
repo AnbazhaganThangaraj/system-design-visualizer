@@ -1,0 +1,137 @@
+import { busy, latency, originSuccess } from "../metrics";
+import type { Lesson } from "../types";
+
+export const rateLimiting: Lesson = {
+  id: "rate-limiting",
+  moduleId: "05-reliability",
+  title: "Rate limiting",
+  summary: "Stop one noisy client from taking down the API for everyone.",
+  promise: "Stop one noisy client from taking the API down for everyone else.",
+  minutes: 8,
+  level: "intermediate",
+  objectives: [
+    { id: "noisy", text: "How one client can overload a shared service" },
+    { id: "bucket", text: "How a token bucket limits requests" },
+    { id: "scope", text: "Shared limits vs per-client limits" },
+    { id: "burst", text: "Burst size, 429s and Retry-After" },
+  ],
+  metrics: [
+    originSuccess("users", "Real users OK"),
+    originSuccess("bot", "Bot OK", true),
+    busy("api", "API workers"),
+    latency("p95", 3300, 5000),
+  ],
+  nodes: [
+    { id: "users", type: "client", label: "Real users", pos: [110, 110], props: { rps: 5 } },
+    { id: "bot", type: "client", label: "Scraper bot", pos: [110, 310], props: { rps: 0 } },
+    {
+      id: "rl",
+      type: "rateLimiter",
+      label: "Rate limiter",
+      pos: [360, 210],
+      props: { enabled: false, limitRps: 10, burst: 10, perClient: false },
+    },
+    {
+      id: "api",
+      type: "server",
+      label: "API",
+      pos: [610, 210],
+      props: { capacity: 4, serviceMs: 300, queueLimit: 8 },
+    },
+  ],
+  edges: [
+    ["users", "rl"],
+    ["bot", "rl"],
+    ["rl", "api"],
+  ],
+  controls: [
+    {
+      kind: "slider",
+      target: "users.rps",
+      label: "Real users traffic",
+      min: 0,
+      max: 20,
+      unit: "req/s",
+    },
+    { kind: "slider", target: "bot.rps", label: "Bot traffic", min: 0, max: 60, unit: "req/s" },
+    { kind: "toggle", target: "rl.enabled", label: "Rate limiting" },
+    { kind: "toggle", target: "rl.perClient", label: "Per-client limit" },
+    { kind: "slider", target: "rl.limitRps", label: "Limit", min: 1, max: 30, unit: "req/s" },
+    { kind: "slider", target: "rl.burst", label: "Burst size", min: 1, max: 40 },
+  ],
+  steps: [
+    {
+      kind: "concept",
+      short: "Normal",
+      title: "A normal day",
+      text: "Real users send about 5 requests a second. The API has 4 workers at 300 ms each, so it can serve about 13 a second. Everything is fine.",
+      highlight: ["api"],
+      set: {
+        "users.rps": 5,
+        "bot.rps": 0,
+        "rl.enabled": false,
+        "rl.perClient": false,
+        "rl.limitRps": 10,
+        "rl.burst": 10,
+      },
+    },
+    {
+      kind: "problem",
+      short: "Flood",
+      title: "A bot floods the API",
+      text: "A scraper starts sending 40 requests a second. The API's queue fills and it drops requests from everyone, real users included.",
+      highlight: ["bot", "api"],
+      set: { "bot.rps": 40 },
+      covers: ["noisy"],
+      changes: [{ kind: "changed", text: "Bot traffic 0 → 40 req/s" }],
+      goodToKnow:
+        "This is the noisy-neighbour problem: in a shared system, one heavy user degrades service for all of them.",
+    },
+    {
+      kind: "technique",
+      short: "Shared limit",
+      title: "Add a shared limit",
+      text: "A rate limiter in front of the API allows 12 requests a second in total. Extra requests get an instant 429 (red) instead of piling up. The API is protected, but the bot grabs most of the allowance, so real users still get rejected.",
+      highlight: ["rl"],
+      set: { "rl.enabled": true, "rl.limitRps": 12, "rl.burst": 12, "rl.perClient": false },
+      covers: ["bucket", "scope"],
+      changes: [{ kind: "added", text: "Rate limiter: 12 req/s shared" }],
+      goodToKnow:
+        "Token bucket: tokens drip in at the limit rate up to the burst size. Each request spends one; with none left, the answer is 429 Too Many Requests.",
+    },
+    {
+      kind: "technique",
+      short: "Per client",
+      title: "Limit per client",
+      text: "Now each client gets its own bucket of 8 requests a second. Real users stay under it and get through. The bot is cut down to 8 a second and the rest of its requests are rejected.",
+      highlight: ["rl", "users"],
+      set: { "rl.perClient": true, "rl.limitRps": 8, "rl.burst": 8 },
+      covers: ["scope"],
+      changes: [{ kind: "changed", text: "Limit: 12 req/s shared → 8 req/s per client" }],
+      goodToKnow:
+        "Key limits on an API key or user ID where you can. IP addresses are shared behind office and mobile networks, and attackers can rotate them.",
+    },
+    {
+      kind: "tradeoff",
+      short: "Bursts",
+      title: "Bursts",
+      text: "Real users now send 12 a second, above their limit of 8, so some get 429s. A burst size of 20 absorbs short spikes, but sustained traffic over the limit is still cut. Try the burst slider.",
+      highlight: ["users", "rl"],
+      set: { "users.rps": 12, "rl.burst": 20 },
+      covers: ["burst"],
+      changes: [
+        { kind: "changed", text: "Real users 5 → 12 req/s" },
+        { kind: "changed", text: "Burst 8 → 20" },
+      ],
+      goodToKnow:
+        "Send a Retry-After header with each 429 so well-behaved clients wait instead of hammering you with retries.",
+    },
+    {
+      kind: "recap",
+      short: "Recap",
+      title: "Recap",
+      text: "Rate limits protect shared capacity. Limit per client, not just in total, or one heavy client still crowds out everyone else. Use a burst size for normal spikes, and answer with 429 plus Retry-After.",
+      set: { "users.rps": 5, "rl.burst": 8 },
+    },
+  ],
+};
