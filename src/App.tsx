@@ -6,7 +6,12 @@ import { useThemeClass } from "./hooks/useThemeClass";
 import { Home } from "./pages/Home";
 import { LessonPage } from "./pages/LessonPage";
 import { NotFound } from "./pages/NotFound";
-import { Placeholder } from "./pages/Placeholder";
+import { DesignLab } from "./pages/DesignLab";
+import { CheatsheetPage } from "./pages/cheatsheets/CheatsheetPage";
+import { CheatsheetsHome } from "./pages/cheatsheets/CheatsheetsHome";
+import { ChallengePage } from "./pages/practice/ChallengePage";
+import { PracticeHome } from "./pages/practice/PracticeHome";
+import { QuizPage } from "./pages/practice/QuizPage";
 import { useUiStore } from "./store/uiStore";
 
 function LearnIndex() {
@@ -25,33 +30,12 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/learn" element={<LearnIndex />} />
           <Route path="/learn/:id" element={<LessonPage />} />
-          <Route
-            path="/practice"
-            element={
-              <Placeholder
-                title="Practice"
-                text="Short challenges built on the same simulations: checkout errors hit 30%, what do you change? Apply a fix in the sandbox and pass when the metrics say so."
-              />
-            }
-          />
-          <Route
-            path="/design-lab"
-            element={
-              <Placeholder
-                title="Design Lab"
-                text="A blank canvas: drag in load balancers, services, caches and queues, wire them up, set traffic, and watch your own design run. Share it with a link."
-              />
-            }
-          />
-          <Route
-            path="/cheatsheets"
-            element={
-              <Placeholder
-                title="Cheatsheets"
-                text="One page per module: the key numbers, trade-offs and interview talking points, linked from each lesson's recap."
-              />
-            }
-          />
+          <Route path="/practice" element={<PracticeHome />} />
+          <Route path="/practice/quiz/:moduleId" element={<QuizPage />} />
+          <Route path="/practice/:id" element={<ChallengePage />} />
+          <Route path="/design-lab" element={<DesignLab />} />
+          <Route path="/cheatsheets" element={<CheatsheetsHome />} />
+          <Route path="/cheatsheets/:moduleId" element={<CheatsheetPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

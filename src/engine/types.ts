@@ -103,6 +103,8 @@ export interface Packet {
   stale?: boolean;
   /** Queues: delivery attempts so far. */
   attempts?: number;
+  /** The client node that started the request, carried through downstream calls. */
+  origin?: string;
 }
 
 export type Tone = "good" | "warn" | "bad" | "neutral";

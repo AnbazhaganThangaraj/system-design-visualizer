@@ -1,5 +1,5 @@
 import type { Behaviour, Job, RuntimeNode, SimContext } from "../runtime";
-import { bool, isOffline, num, str } from "../runtime";
+import { bool, bump, isOffline, num, recordResidence, residenceP50, str } from "../runtime";
 import type { Packet } from "../types";
 
 type BreakerState = "closed" | "open" | "half-open";
@@ -62,21 +62,50 @@ function backoffMs(node: RuntimeNode, attempt: number, ctx: SimContext): number 
 
 function finish(node: RuntimeNode, job: Job, ok: boolean, ctx: SimContext) {
   node.active = node.active.filter((j) => j !== job);
+  // Feature flag: the new code path fails `flagFailRate` of the time.
+  if (ok && job.flagged && ctx.rng() < num(node.props, "flagFailRate", 0)) {
+    ok = false;
+    bump(ctx, "flagErrors");
+    ((node.mem.flagErrs as number[] | undefined) ??= []).push(ctx.now);
+  }
+  // Sessions: the session store says this token was revoked.
+  if (ok && str(node.props, "auth", "") === "session" && isRevoked(node, job.packet)) {
+    ok = false;
+    bump(ctx, "revokedBlocked");
+  }
   job.packet.ok = ok;
   if (ok) node.served++;
+  const arrived = (node.mem.arrivals as Map<number, number> | undefined)?.get(job.packet.id);
+  if (arrived !== undefined) {
+    recordResidence(node, ctx.now - arrived, ctx.now);
+    (node.mem.arrivals as Map<number, number>).delete(job.packet.id);
+  }
   ctx.respond(job.packet);
-  startQueued(node);
+  startQueued(node, ctx);
 }
 
-function startQueued(node: RuntimeNode) {
+function startQueued(node: RuntimeNode, ctx: SimContext) {
   const capacity = num(node.props, "capacity", 1);
   while (node.active.length < capacity && node.queue.length > 0) {
-    node.active.push(newJob(node, node.queue.shift()!));
+    node.active.push(newJob(node, node.queue.shift()!, ctx));
   }
 }
 
-function newJob(node: RuntimeNode, packet: Packet): Job {
-  return { packet, remaining: num(node.props, "workMs", 30), phase: "work", attempt: 0 };
+function newJob(node: RuntimeNode, packet: Packet, ctx: SimContext): Job {
+  const flagged =
+    num(node.props, "flagPercent", 0) > 0 && ctx.rng() < num(node.props, "flagPercent", 0);
+  const remaining =
+    num(node.props, "workMs", 30) + (flagged ? num(node.props, "flagExtraMs", 0) : 0);
+  return { packet, remaining, phase: "work", attempt: 0, flagged };
+}
+
+/** Requests from the client named in `revokedClient` carry a token that was revoked. */
+function isRevoked(node: RuntimeNode, packet: Packet): boolean {
+  return (
+    bool(node.props, "revoked") &&
+    !!packet.origin &&
+    packet.origin === str(node.props, "revokedClient", "")
+  );
 }
 
 /** Make (or skip, if the breaker is open) the next downstream call for a job. */
@@ -94,7 +123,10 @@ function call(node: RuntimeNode, job: Job, ctx: SimContext) {
       b.trialInFlight = true;
     }
   }
+  // JWT auth needs no session lookup: the token is checked locally.
+  if (str(node.props, "auth", "") === "jwt") return finish(node, job, true, ctx);
   const explicit = str(node.props, "callTarget", "");
+  if (explicit === "none") return finish(node, job, true, ctx);
   const target =
     explicit || ctx.outgoing(node.spec.id).find((id) => !bool(ctx.node(id).props, "hidden"));
   if (!target) return finish(node, job, true, ctx); // nothing to call: done after its own work
@@ -102,6 +134,7 @@ function call(node: RuntimeNode, job: Job, ctx: SimContext) {
   job.child = ctx.send(node.spec.id, target, job.attempt > 1 ? "retry" : "request", job.packet.id, {
     key: job.packet.key,
     op: job.packet.op,
+    origin: job.packet.origin,
   });
   job.startedAt = ctx.now;
   job.phase = "calling";
@@ -137,8 +170,19 @@ export const app: Behaviour = {
       ctx.fail(packet, node);
       return { kind: "held" };
     }
+    // JWT: a revoked token keeps working until it expires (`tokenTtlMs` after revocation).
+    if (str(node.props, "auth", "") === "jwt" && isRevoked(node, packet)) {
+      const revokedAt = (node.mem.revokedAt as number | undefined) ?? ctx.now;
+      if (ctx.now - revokedAt >= num(node.props, "tokenTtlMs", 60_000)) {
+        bump(ctx, "revokedBlocked");
+        ctx.fail(packet, node);
+        return { kind: "held" };
+      }
+      bump(ctx, "revokedAccepted");
+    }
+    ((node.mem.arrivals as Map<number, number> | undefined) ??= new Map()).set(packet.id, ctx.now);
     const capacity = num(node.props, "capacity", 1);
-    if (node.active.length < capacity) node.active.push(newJob(node, packet));
+    if (node.active.length < capacity) node.active.push(newJob(node, packet, ctx));
     else if (node.queue.length < num(node.props, "queueLimit", 10)) node.queue.push(packet);
     else ctx.fail(packet, node);
     return { kind: "held" };
@@ -182,13 +226,20 @@ export const app: Behaviour = {
       node.active = [];
       node.queue = [];
     }
+    if (key === "revoked" && node.props.revoked === true) node.mem.revokedAt = ctx.now;
     if (key === "breaker") {
       const b = breaker(node);
       b.state = "closed";
       b.outcomes = [];
       b.trialInFlight = false;
     }
-    if (key === "capacity") startQueued(node);
+    if (key === "capacity") startQueued(node, ctx);
+  },
+
+  extra(node, ctx) {
+    const errs = (node.mem.flagErrs as number[] | undefined) ?? [];
+    while (errs.length && errs[0] < ctx.now - 10_000) errs.shift();
+    return { p50Ms: residenceP50(node, ctx.now), flagErrors: errs.length };
   },
 
   describe(node) {

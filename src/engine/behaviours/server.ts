@@ -1,5 +1,5 @@
 import type { Behaviour, Job, RuntimeNode, SimContext } from "../runtime";
-import { bool, bump, isOffline, num, str } from "../runtime";
+import { bool, bump, isOffline, num, recordResidence, residenceP50, str } from "../runtime";
 import type { Packet } from "../types";
 
 interface DbMem {
@@ -14,6 +14,8 @@ interface DbMem {
 interface DbJob extends Job {
   version?: number;
   blocked?: boolean;
+  /** When it joined the queue, if it waited. */
+  queuedAt?: number;
 }
 
 const db = (node: RuntimeNode) => node.mem as DbMem;
@@ -35,6 +37,10 @@ function serviceTime(node: RuntimeNode, packet: Packet, ctx: SimContext): number
   }
   if (packet.op === "write" && str(node.props, "replication", "async") === "sync")
     t += num(node.props, "syncWaitMs", 0);
+  if (packet.op === "write") t += num(node.props, "writeExtraMs", 0);
+  // TLS: a share of requests open a new connection and pay for a full handshake.
+  const handshakes = num(node.props, "handshakeRatio", 0);
+  if (handshakes > 0 && ctx.rng() < handshakes) t += num(node.props, "handshakeMs", 0);
   return t;
 }
 
@@ -106,7 +112,7 @@ function countLostWrites(node: RuntimeNode, ctx: SimContext) {
 }
 
 function startJob(node: RuntimeNode, packet: Packet, ctx: SimContext): DbJob {
-  const job: DbJob = { packet, remaining: serviceTime(node, packet, ctx) };
+  const job: DbJob = { packet, remaining: serviceTime(node, packet, ctx), startedAt: ctx.now };
   if (packet.op === "write" && packet.key !== undefined && str(node.props, "concurrency", "")) {
     job.version = db(node).versions?.[packet.key] ?? 0;
   }
@@ -116,7 +122,12 @@ function startJob(node: RuntimeNode, packet: Packet, ctx: SimContext): DbJob {
 function startJobs(node: RuntimeNode, ctx: SimContext) {
   const capacity = num(node.props, "capacity", 1);
   while (node.active.length < capacity && node.queue.length > 0) {
-    node.active.push(startJob(node, node.queue.shift()!, ctx));
+    const packet = node.queue.shift()!;
+    const job = startJob(node, packet, ctx);
+    const queued = node.mem.queuedAt as Map<number, number> | undefined;
+    job.queuedAt = queued?.get(packet.id);
+    queued?.delete(packet.id);
+    node.active.push(job);
   }
 }
 
@@ -179,8 +190,13 @@ export function createServer({ rejectWhenFull }: { rejectWhenFull: boolean }): B
       const capacity = num(node.props, "capacity", 1);
       const queueLimit = num(node.props, "queueLimit", 10);
       if (node.active.length < capacity) node.active.push(startJob(node, packet, ctx));
-      else if (node.queue.length < queueLimit) node.queue.push(packet);
-      else refuse(packet, node, ctx);
+      else if (node.queue.length < queueLimit) {
+        ((node.mem.queuedAt as Map<number, number> | undefined) ??= new Map()).set(
+          packet.id,
+          ctx.now,
+        );
+        node.queue.push(packet);
+      } else refuse(packet, node, ctx);
       return { kind: "held" };
     },
 
@@ -199,6 +215,7 @@ export function createServer({ rejectWhenFull }: { rejectWhenFull: boolean }): B
         const failRate = num(node.props, "failRate", 0);
         for (const job of done) {
           node.served++;
+          recordResidence(node, ctx.now - (job.queuedAt ?? job.startedAt ?? ctx.now), ctx.now);
           if (failRate > 0 && ctx.rng() < failRate) job.packet.ok = false;
           else if (job.packet.op === "write") job.packet.ok = commit(node, job, ctx);
           else markStale(node, job.packet, ctx);
@@ -216,11 +233,12 @@ export function createServer({ rejectWhenFull }: { rejectWhenFull: boolean }): B
       if (key === "capacity") startJobs(node, ctx);
     },
 
-    extra(node) {
+    extra(node, ctx) {
       const locks = db(node).locks;
       return {
         blocked: (node.active as DbJob[]).filter((j) => j.blocked).length,
         locks: locks ? Object.keys(locks).length : 0,
+        p50Ms: residenceP50(node, ctx.now),
       };
     },
   };

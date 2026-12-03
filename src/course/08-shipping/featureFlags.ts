@@ -1,0 +1,128 @@
+import { extraNum, latency, percentProp, successRate } from "../metrics";
+import type { Lesson } from "../types";
+
+export const featureFlags: Lesson = {
+  id: "feature-flags",
+  moduleId: "08-shipping",
+  title: "Feature flags & rollback",
+  summary:
+    "Separate deploying code from releasing features, and turn a broken feature off in seconds.",
+  promise:
+    "Separate deploying code from releasing features, and switch a broken feature off in seconds.",
+  minutes: 7,
+  level: "beginner",
+  networkMsPerPx: 0.5,
+  objectives: [
+    { id: "dark", text: "Deploying code dark, behind a flag" },
+    { id: "ramp", text: "Gradual rollout by percentage" },
+    { id: "kill", text: "Kill switches instead of rollbacks" },
+    { id: "debt", text: "Cleaning up flags" },
+  ],
+  metrics: [
+    successRate(),
+    percentProp("app.flagPercent", "New checkout: users"),
+    extraNum("app", "flagErrors", "New checkout errors (10 s)", String, (v) =>
+      v === 0 ? "good" : v < 5 ? "warn" : "bad",
+    ),
+    latency("p95", 800, 1500),
+  ],
+  nodes: [
+    { id: "users", type: "client", label: "Users", pos: [140, 212], props: { rps: 12 } },
+    {
+      id: "app",
+      type: "app",
+      label: "App (new checkout deployed)",
+      pos: [560, 212],
+      props: {
+        capacity: 30,
+        queueLimit: 20,
+        workMs: 100,
+        callTarget: "none",
+        flagPercent: 0,
+        flagFailRate: 0.25,
+        flagExtraMs: 0,
+      },
+    },
+  ],
+  edges: [["users", "app"]],
+  controls: [
+    {
+      kind: "slider",
+      target: "app.flagPercent",
+      label: "New checkout: share of users",
+      min: 0,
+      max: 1,
+      step: 0.05,
+    },
+    {
+      kind: "slider",
+      target: "app.flagFailRate",
+      label: "Bug in new checkout",
+      min: 0,
+      max: 1,
+      step: 0.05,
+    },
+    { kind: "slider", target: "users.rps", label: "Traffic", min: 0, max: 40, unit: "req/s" },
+  ],
+  steps: [
+    {
+      kind: "concept",
+      short: "Dark",
+      title: "Deploy dark",
+      text: "The new checkout is already in production, deployed with today's release, but it sits behind a feature flag that's off. Everyone still gets the old checkout. Deploying and releasing are now separate decisions.",
+      highlight: ["app"],
+      set: { "app.flagPercent": 0, "app.flagFailRate": 0.25, "users.rps": 12 },
+      covers: ["dark"],
+    },
+    {
+      kind: "technique",
+      short: "5%",
+      title: "Turn it on for 5%",
+      text: "Turn the flag on for 5% of users (often employees first). A few of their requests hit a bug in the new code, so it shows up as a handful of new-checkout errors while almost nobody is affected.",
+      highlight: ["app"],
+      set: { "app.flagPercent": 0.05 },
+      covers: ["ramp"],
+      changes: [{ kind: "changed", text: "New checkout: 0% → 5% of users" }],
+    },
+    {
+      kind: "problem",
+      short: "50%",
+      title: "Ramped too fast",
+      text: "Someone ramps to 50% before checking the numbers. A quarter of new-checkout requests fail, so about 12% of all requests now fail.",
+      highlight: ["app"],
+      set: { "app.flagPercent": 0.5 },
+      covers: ["ramp"],
+      changes: [{ kind: "changed", text: "New checkout: 5% → 50% of users" }],
+    },
+    {
+      kind: "technique",
+      short: "Kill switch",
+      title: "Flip the kill switch",
+      text: "Turn the flag off. Within seconds everyone is back on the old checkout: no rollback, no redeploy, no waiting for servers to restart.",
+      highlight: ["app"],
+      set: { "app.flagPercent": 0 },
+      covers: ["kill"],
+      changes: [{ kind: "changed", text: "New checkout: 50% → 0%" }],
+    },
+    {
+      kind: "technique",
+      short: "Fixed",
+      title: "Fix and release to everyone",
+      text: "The bug is fixed and deployed, still dark. Ramp up again, watch the numbers at each stage, and reach 100% with no errors.",
+      highlight: ["app"],
+      set: { "app.flagFailRate": 0, "app.flagPercent": 1 },
+      covers: ["ramp"],
+      changes: [
+        { kind: "changed", text: "Bug fixed" },
+        { kind: "changed", text: "New checkout: 0% → 100%" },
+      ],
+    },
+    {
+      kind: "recap",
+      short: "Recap",
+      title: "Recap",
+      text: "Feature flags let you deploy code dark, release it gradually, and turn it off instantly. Every flag is also a branch in your code, so delete it once the feature is fully released: old flags pile up into confusing, untested paths.",
+      covers: ["debt"],
+    },
+  ],
+};

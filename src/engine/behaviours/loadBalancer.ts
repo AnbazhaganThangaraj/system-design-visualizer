@@ -20,6 +20,8 @@ interface LbMem {
   utilEwma: number;
   /** Failover. */
   primaryDownSince?: number;
+  /** Rolling deploys. */
+  rollout?: { restarting: string | null; until: number; next: number };
 }
 
 function mem(node: RuntimeNode): LbMem {
@@ -33,6 +35,13 @@ function mem(node: RuntimeNode): LbMem {
     draining: new Set(),
     utilEwma: 0,
   });
+}
+
+/** More than half of the cluster (all non-hidden downstream nodes) is up. */
+function hasQuorum(node: RuntimeNode, ctx: SimContext): boolean {
+  const cluster = servers(node, ctx);
+  const alive = cluster.filter((n) => !isOffline(n)).length;
+  return alive * 2 > cluster.length;
 }
 
 function servers(node: RuntimeNode, ctx: SimContext) {
@@ -88,7 +97,18 @@ export const loadBalancer: Behaviour = {
     const visible = servers(node, ctx).filter(
       (n) => !m.draining.has(n.spec.id) && !(n.spec.id in m.booting),
     );
-    const healthy = visible.filter((n) => isHealthy(node, n, ctx));
+    // Blue-green: only servers of the active colour take traffic.
+    const color = str(node.props, "activeColor", "");
+    const healthy = visible
+      .filter((n) => isHealthy(node, n, ctx))
+      .filter((n) => !color || str(n.props, "color", "") === color);
+
+    // Consensus: writes need a majority of the cluster alive, or they are refused.
+    if (packet.op === "write" && bool(node.props, "quorum") && !hasQuorum(node, ctx)) {
+      bump(ctx, "noQuorum");
+      ctx.fail(packet, node);
+      return { kind: "held" };
+    }
 
     const fixed =
       packet.op === "write" ? str(node.props, "writeTo", "") : str(node.props, "readTo", "");
@@ -146,6 +166,14 @@ export const loadBalancer: Behaviour = {
       return { kind: "forward", to: target };
     }
 
+    // Canary: send `canaryPercent` of traffic to servers on version 2, the rest to the others.
+    const canary = Number(node.props.canaryPercent ?? 0);
+    if (canary > 0) {
+      const v2 = pool.filter((n) => Number(n.props.version ?? 1) === 2);
+      const v1 = pool.filter((n) => Number(n.props.version ?? 1) !== 2);
+      pool = v2.length > 0 && (ctx.rng() < canary || v1.length === 0) ? v2 : v1;
+    }
+
     const candidates = pool.map((n) => ({ id: n.spec.id, load: n.active.length + n.queue.length }));
     const target = pickTarget(strategy, candidates, node, ctx.rng);
     if (!target) {
@@ -173,7 +201,8 @@ export const loadBalancer: Behaviour = {
         m.primaryDownSince ??= ctx.now;
         if (
           bool(node.props, "autoFailover") &&
-          ctx.now - m.primaryDownSince >= num(node.props, "failoverMs", 3000)
+          ctx.now - m.primaryDownSince >= num(node.props, "failoverMs", 3000) &&
+          (!bool(node.props, "quorum") || hasQuorum(node, ctx))
         ) {
           const candidate = servers(node, ctx).find(
             (n) => n !== primary && !isOffline(n) && str(n.props, "replicaOf", "") === primaryId,
@@ -193,6 +222,34 @@ export const loadBalancer: Behaviour = {
         }
       } else {
         m.primaryDownSince = undefined;
+      }
+    }
+
+    // Releases: version 2 servers fail with `v2FailRate` (a buggy release), and a rolling
+    // deploy restarts one server at a time onto `rolloutTo`, every `rolloutStepMs`.
+    if (node.props.v2FailRate !== undefined) {
+      const rate = num(node.props, "v2FailRate", 0);
+      for (const n of servers(node, ctx))
+        n.props.failRate = Number(n.props.version ?? 1) === 2 ? rate : 0;
+    }
+    const target = Number(node.props.rolloutTo ?? 0);
+    if (target) {
+      const r = (m.rollout ??= { restarting: null as string | null, until: 0, next: 0 });
+      if (r.restarting && ctx.now >= r.until) {
+        ctx.node(r.restarting).props.version = target;
+        ctx.setProp(`${r.restarting}.down`, false);
+        r.restarting = null;
+        r.next = ctx.now + num(node.props, "rolloutStepMs", 3000);
+      }
+      if (!r.restarting && ctx.now >= r.next) {
+        const nextServer = servers(node, ctx).find(
+          (n) => Number(n.props.version ?? 1) !== target && !isOffline(n),
+        );
+        if (nextServer) {
+          r.restarting = nextServer.spec.id;
+          r.until = ctx.now + num(node.props, "restartMs", 3000);
+          ctx.setProp(`${nextServer.spec.id}.down`, true);
+        }
       }
     }
 
@@ -309,8 +366,13 @@ export const loadBalancer: Behaviour = {
 
   extra(node, ctx) {
     const m = mem(node);
+    const all = servers(node, ctx);
     return {
       movedPct: m.movedPct ?? 0,
+      v2: all.filter((n) => Number(n.props.version ?? 1) === 2).length,
+      alive: all.filter((n) => !isOffline(n)).length,
+      cluster: all.length,
+      quorum: hasQuorum(node, ctx) ? 1 : 0,
       serving: servers(node, ctx).filter(
         (n) => !m.draining.has(n.spec.id) && !(n.spec.id in m.booting),
       ).length,

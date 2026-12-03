@@ -3,6 +3,8 @@ import type { NodeSpec, Packet, PacketKind, Props, PropValue, Tone } from "./typ
 export interface Job {
   packet: Packet;
   remaining: number;
+  /** Took the new code path behind a feature flag. */
+  flagged?: boolean;
   /** App nodes: where the job is in its downstream call. */
   phase?: "work" | "calling" | "waiting";
   attempt?: number;
@@ -46,6 +48,24 @@ export function bump(ctx: SimContext, counter: string, by = 1) {
   ctx.shared[counter] = ((ctx.shared[counter] as number | undefined) ?? 0) + by;
 }
 
+const RESIDENCE_WINDOW_MS = 10_000;
+
+/** Time requests spend inside a node (for trace-style breakdowns). */
+export function recordResidence(node: RuntimeNode, ms: number, now: number) {
+  const list = ((node.mem.residence as { t: number; ms: number }[] | undefined) ??= []);
+  list.push({ t: now, ms });
+  while (list.length && list[0].t < now - RESIDENCE_WINDOW_MS) list.shift();
+}
+
+export function residenceP50(node: RuntimeNode, now: number): number {
+  const list = ((node.mem.residence as { t: number; ms: number }[] | undefined) ?? []).filter(
+    (r) => r.t >= now - RESIDENCE_WINDOW_MS,
+  );
+  if (list.length === 0) return 0;
+  const sorted = list.map((r) => r.ms).sort((a, b) => a - b);
+  return sorted[Math.floor((sorted.length - 1) / 2)];
+}
+
 export function isOffline(node: RuntimeNode): boolean {
   return bool(node.props, "down") || bool(node.props, "hidden");
 }
@@ -74,8 +94,10 @@ export interface SimContext {
     to: string,
     kind: PacketKind,
     parentId?: number,
-    extras?: Partial<Pick<Packet, "key" | "op" | "createdAt" | "attempts">>,
+    extras?: Partial<Pick<Packet, "key" | "op" | "createdAt" | "attempts" | "origin">>,
   ): Packet;
+  /** Change a prop as if a control did (runs the node's onPropChange). */
+  setProp(target: `${string}.${string}`, value: PropValue): void;
 }
 
 export type ArriveResult = { kind: "forward"; to: string } | { kind: "held" };

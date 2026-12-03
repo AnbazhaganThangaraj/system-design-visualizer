@@ -6,7 +6,13 @@ import { TONE_BAR, TONE_TEXT } from "./styles";
 
 const SPEEDS = [0.25, 0.5, 1, 2];
 
-export function MetricsStrip({ lesson }: { lesson: Lesson }) {
+export function MetricsStrip({
+  lesson,
+  shareable = true,
+}: {
+  lesson: Lesson;
+  shareable?: boolean;
+}) {
   const snap = useSimulationStore((s) => s.snapshot);
   const sim = useSimulationStore((s) => s.sim);
   const running = useSimulationStore((s) => s.running);
@@ -53,17 +59,19 @@ export function MetricsStrip({ lesson }: { lesson: Lesson }) {
         );
       })}
       <div className="ml-auto flex items-center gap-2">
-        <button
-          onClick={share}
-          title="Copy a link to this step with your sandbox settings"
-          className="w-[92px] rounded-lg border border-line px-3 py-1.5 font-mono text-xs hover:bg-panel-2"
-        >
-          {shareState === "copied"
-            ? "✓ Copied"
-            : shareState === "failed"
-              ? "URL updated"
-              : "⤴ Share"}
-        </button>
+        {shareable && (
+          <button
+            onClick={share}
+            title="Copy a link to this step with your sandbox settings"
+            className="w-[92px] rounded-lg border border-line px-3 py-1.5 font-mono text-xs hover:bg-panel-2"
+          >
+            {shareState === "copied"
+              ? "✓ Copied"
+              : shareState === "failed"
+                ? "URL updated"
+                : "⤴ Share"}
+          </button>
+        )}
         <button
           onClick={replay}
           title="Replay this step (R)"

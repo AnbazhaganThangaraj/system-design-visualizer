@@ -65,6 +65,28 @@ function LessonView({ lesson }: { lesson: Lesson }) {
       <aside className="space-y-4 xl:sticky xl:top-[4.75rem] xl:row-span-2 xl:self-start">
         <TeachingPanel lesson={lesson} />
         <Objectives lesson={lesson} />
+        {stepIndex === lesson.steps.length - 1 && (
+          <div className="flex gap-2 font-mono text-xs">
+            <Link
+              to={`/cheatsheets/${module.id}`}
+              className="flex-1 rounded-lg border border-line px-3 py-2 text-center hover:bg-panel-2"
+            >
+              Module cheatsheet
+            </Link>
+            <Link
+              to={`/practice/quiz/${module.id}`}
+              className="flex-1 rounded-lg border border-line px-3 py-2 text-center hover:bg-panel-2"
+            >
+              Module quiz
+            </Link>
+            <Link
+              to={`/design-lab?lesson=${lesson.id}`}
+              className="flex-1 rounded-lg border border-line px-3 py-2 text-center hover:bg-panel-2"
+            >
+              Open in Design Lab
+            </Link>
+          </div>
+        )}
         {next && stepIndex === lesson.steps.length - 1 && (
           <Link
             to={`/learn/${next.id}`}

@@ -118,6 +118,7 @@ export const queue: Behaviour = {
           message.id,
           {
             key: message.key,
+            origin: message.origin,
           },
         );
         m.inflight.set(child.id, { message, worker: w.spec.id, child });

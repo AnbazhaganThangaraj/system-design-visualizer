@@ -18,7 +18,7 @@ export function TopNav() {
   const inLearn = useLocation().pathname.startsWith("/learn");
 
   return (
-    <header className="sticky top-0 z-30 h-14 border-b border-line bg-bg/85 backdrop-blur">
+    <header className="sticky top-0 z-30 h-14 print:hidden border-b border-line bg-bg/85 backdrop-blur">
       <div className="flex h-full items-center gap-3 px-4">
         <button
           onClick={() => setSidebarOpen(true)}

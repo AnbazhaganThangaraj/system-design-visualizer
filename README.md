@@ -6,7 +6,7 @@ Frontend only. Everything runs in the browser, and it deploys free as a static s
 
 ## Course
 
-9 modules, 40 lesson slots. **26 lessons are built:**
+9 modules, **all 40 lessons built:**
 
 | Module                    | Built lessons                                                                                                                                                                                     |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -14,10 +14,19 @@ Frontend only. Everything runs in the browser, and it deploys free as a static s
 | 02 Scaling (5/5)          | Single server & vertical scaling · Load balancing · Stateless services & sessions · Auto-scaling · CDN & the edge                                                                                 |
 | 03 Data & Storage (11/11) | SQL vs NoSQL · Indexes · Caching · Cache invalidation & eviction · Replication · Read replicas & lag · Sharding · Consistent hashing · Transactions & isolation · Object storage · Search indexes |
 | 04 Communication (4/4)    | Sync vs async · Message queues · Pub/sub & event streams · WebSockets & long polling                                                                                                              |
-| 05 Reliability (3/4)      | Redundancy & failover · Rate limiting · Timeouts, retries & circuit breakers                                                                                                                      |
-| 06–09                     | Coming in Phase 4: Observability, Architecture, Security, Shipping, Whole Systems                                                                                                                 |
+| 05 Reliability (4/4)      | Redundancy & failover · Rate limiting · Timeouts, retries & circuit breakers · Observability                                                                                                      |
+| 06 Architecture (4/4)     | Monolith vs microservices · API gateway & BFF · Event-driven & CQRS · Consensus & leader election (Raft)                                                                                          |
+| 07 Security (3/3)         | Authentication & authorization · TLS & encryption · DDoS & abuse protection                                                                                                                       |
+| 08 Shipping (2/2)         | Deployments: rolling, blue-green, canary · Feature flags & rollback                                                                                                                               |
+| 09 Whole Systems (4/4)    | URL shortener · Chat app · News feed · Video streaming                                                                                                                                            |
 
 Each lesson page has a course sidebar with progress, a live metrics strip, the simulation canvas, a step timeline, and a teaching panel with "Good to know", "What changed" (with a live before → after metric) and objectives. Keyboard: ← → step, R replay, Space pause, ⌘K / Ctrl+K search. **Share** copies a link to the current step with your sandbox settings. Light and dark themes.
+
+## Practice, Design Lab, Cheatsheets
+
+- **Practice** (`/practice`): 16 challenges, each a failing system built on a lesson's simulation, such as "a bot is eating the API" or "roll back, fast". You get only the relevant controls; every goal must hold for 10 seconds of simulated time to pass. Hints and a one-click solution are included. There's also a short multiple-choice quiz for each module, with explanations that link back to the lessons.
+- **Design Lab** (`/design-lab`): a blank canvas running the same engine. Add users, load balancers, servers, app servers, databases, caches, queues and rate limiters; drag to move, drag from a node's dot to connect, and tune each node while it runs. It warns about designs that won't work (nothing behind a cache, unreachable nodes) and refuses loops. Designs save in the browser and can be shared as a link. Start from a template, or open any lesson's diagram with **Open in Design Lab** on its last step.
+- **Cheatsheets** (`/cheatsheets`): one printable page per module with numbers to know, rules of thumb, trade-offs and interview talking points.
 
 ## Run locally
 
@@ -55,9 +64,15 @@ course/*/*.ts  ──loads──▶  engine/Simulation  ──snapshot ~10 Hz─
   - Servers can model `localSessions`, table `rows` and `indexes`, row `concurrency` control (none / locks / optimistic), and `replication` sync vs async with lost writes on a crash
   - Caches support `invalidation` (none / delete / write-through) and `eviction` (LRU / FIFO); queues have a `fanout` topic mode with per-subscriber backlogs, `retention` and `replay`
   - Clients draw record keys from a Zipf distribution (`keys`, `zipf`) and can send writes (`writeRatio`). Replicas (`replicaOf`, `lagMs`) can serve stale reads, and a load balancer with `primary` routes writes to the primary.
+  - Load balancers can also require a write `quorum`, route by blue-green `activeColor` or `canaryPercent`, run a rolling deploy (`rolloutTo`, `rolloutStepMs`, `restartMs`) and give version-2 servers a failure rate (`v2FailRate`)
+  - Apps model `auth` (session lookups vs JWTs with `tokenTtlMs`, and a revoked client), feature flags (`flagPercent`, `flagFailRate`, `flagExtraMs`) and report time spent per node for trace-style spans; servers add a TLS handshake cost (`handshakeRatio`, `handshakeMs`)
+  - Rate limiters can key by IP and add a WAF (`waf`, `wafDetectRate`, `wafFalsePositive`) against a botnet client
 - **`src/course/`**: the module and lesson registry. Each lesson is data: nodes, edges, sandbox controls bound to `nodeId.prop`, objectives, headline metrics, and steps (kind, short label, text, what changed, good to know, objectives covered).
-- **`src/components/`**: `layout/` (top nav, course sidebar, progress), `lesson/` (header, metrics strip, timeline, teaching panel, objectives, sandbox), `canvas/` (SVG nodes, edges, zones, packets).
-- **`src/store/`**: Zustand stores for the simulation, UI (theme, last lesson) and progress, the last two saved in `localStorage`.
+- **`src/practice/`**: challenges (a lesson, a broken starting state, allowed controls, goals, hints, a solution) and module quizzes. `practice.test.ts` checks that every challenge fails as given and passes with its solution.
+- **`src/lab/`**: Design Lab palette, templates, design ↔ simulation conversion, validation and share-link encoding (values from links are clamped).
+- **`src/cheatsheets/`**: cheatsheet content per module.
+- **`src/components/`**: `layout/` (top nav, course sidebar, progress), `lesson/` (header, metrics strip, timeline, teaching panel, objectives, sandbox), `canvas/` (SVG nodes, edges, zones, packets), `lab/` (editable canvas, properties panel).
+- **`src/store/`**: Zustand stores for the simulation, UI (theme, last lesson), progress (lessons, challenges, quiz scores), the Design Lab and challenge tracking. UI, progress and your design are saved in `localStorage`.
 
 ### Add a lesson
 
@@ -69,7 +84,7 @@ course/*/*.ts  ──loads──▶  engine/Simulation  ──snapshot ~10 Hz─
 
 ## Deploy (free)
 
-**Vercel:** push to GitHub, then New Project → import the repo. Vite is detected (build `npm run build`, output `dist`). `vercel.json` rewrites all paths to `index.html` so deep links like `/lesson/load-balancing` work.
+**Vercel:** push to GitHub, then New Project → import the repo. Vite is detected (build `npm run build`, output `dist`). `vercel.json` rewrites all paths to `index.html` so deep links like `/learn/load-balancing` work.
 
 **Alternatives:** Cloudflare Pages or Netlify (add `public/_redirects` with `/* /index.html 200`), or GitHub Pages (switch to `HashRouter`).
 

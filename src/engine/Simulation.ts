@@ -159,6 +159,7 @@ export class Simulation {
         kind: "request",
         ok: true,
         createdAt: this.time,
+        origin: client.spec.id,
         key: sampleKey(this.rng, num(client.props, "keys", 1000), num(client.props, "zipf", 1)),
         op: this.rng() < num(client.props, "writeRatio", 0) ? "write" : "read",
       });
@@ -183,6 +184,11 @@ export class Simulation {
         if (p.kind !== "healthCheck") node.arrivals.push(this.time);
         const result = behaviours[node.spec.type].onArrive(p, node, this.ctx);
         if (result.kind === "forward") {
+          // A node with nowhere to send the request (e.g. a cache with no database behind it) fails it.
+          if (!result.to || !this.nodes.has(result.to)) {
+            this.ctx.fail(p, node);
+            continue;
+          }
           p.route.push(result.to);
           still.push(p);
         }
@@ -246,6 +252,7 @@ export class Simulation {
         packet.ok = false;
         respond(packet);
       },
+      setProp: (target, value) => sim.setProp(target, value),
       send: (from, to, kind, parentId, extras) => {
         const packet: Packet = {
           id: sim.nextId++,

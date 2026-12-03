@@ -25,6 +25,35 @@ export function Home() {
         Start learning →
       </Link>
 
+      <div className="mt-10 grid gap-3 sm:grid-cols-3">
+        {[
+          {
+            to: "/practice",
+            title: "Practice",
+            text: "16 broken systems to fix, plus a quiz per module.",
+          },
+          {
+            to: "/design-lab",
+            title: "Design Lab",
+            text: "Build your own architecture and watch it run.",
+          },
+          {
+            to: "/cheatsheets",
+            title: "Cheatsheets",
+            text: "Numbers, trade-offs and talking points per module.",
+          },
+        ].map((c) => (
+          <Link
+            key={c.to}
+            to={c.to}
+            className="rounded-xl border border-line bg-panel p-4 transition hover:border-accent/60"
+          >
+            <span className="font-semibold">{c.title} →</span>
+            <p className="mt-1 text-sm text-muted">{c.text}</p>
+          </Link>
+        ))}
+      </div>
+
       <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {modules.map((m) => {
           const built = m.lessons.filter(isLesson);

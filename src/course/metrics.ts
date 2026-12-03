@@ -232,3 +232,40 @@ export function propValue(
     tone: () => "neutral",
   };
 }
+
+/** Median time requests spend inside one node: one span of a trace. */
+export function nodeTime(
+  nodeId: string,
+  label: string,
+  warnMs: number,
+  badMs: number,
+): LessonMetric {
+  const v = (ctx: MetricContext) => extraOf(ctx, nodeId, "p50Ms");
+  return {
+    label,
+    text: (ctx) => (v(ctx) > 0 ? fmtMs(v(ctx)) : "—"),
+    tone: (ctx) => (v(ctx) >= badMs ? "bad" : v(ctx) >= warnMs ? "warn" : "good"),
+  };
+}
+
+/** An alert on the user-facing error rate. */
+export function errorAlert(threshold = 0.05): LessonMetric {
+  return {
+    label: `Alert: errors > ${Math.round(threshold * 100)}%`,
+    text: ({ snap }) =>
+      snap.metrics.errorRate > threshold
+        ? `FIRING ${fmtPct(snap.metrics.errorRate)}`
+        : `OK ${fmtPct(snap.metrics.errorRate)}`,
+    tone: ({ snap }) =>
+      snap.metrics.errorRate > threshold ? "bad" : snap.metrics.errorRate > 0 ? "warn" : "good",
+  };
+}
+
+/** A 0–1 prop shown as a percentage, e.g. a feature flag's rollout. */
+export function percentProp(target: `${string}.${string}`, label: string): LessonMetric {
+  return {
+    label,
+    text: (ctx) => fmtPct(Number(ctx.prop(target) ?? 0)),
+    tone: () => "neutral",
+  };
+}

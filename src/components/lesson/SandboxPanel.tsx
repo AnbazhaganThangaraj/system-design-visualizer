@@ -79,27 +79,35 @@ function ControlRow({ control, value }: { control: Control; value: PropValue | u
   );
 }
 
-export function SandboxPanel({ lesson }: { lesson: Lesson }) {
+export function SandboxPanel({
+  lesson,
+  title = "Sandbox",
+  subtitle = "change anything while it runs",
+  alwaysOpen = false,
+}: {
+  lesson: Lesson;
+  title?: string;
+  subtitle?: string;
+  alwaysOpen?: boolean;
+}) {
   const sim = useSimulationStore((s) => s.sim);
   useSimulationStore((s) => s.propsVersion);
-  const open = useUiStore((s) => s.sandboxOpen);
+  const open = useUiStore((s) => s.sandboxOpen) || alwaysOpen;
   const setOpen = useUiStore((s) => s.setSandboxOpen);
   if (!sim) return null;
 
   return (
     <section className="rounded-xl border border-line bg-panel">
       <button
-        onClick={() => setOpen(!open)}
+        onClick={() => !alwaysOpen && setOpen(!open)}
         aria-expanded={open}
         className="flex w-full items-center justify-between px-4 py-3 text-left"
       >
         <span className="font-mono text-xs font-semibold uppercase tracking-wider">
-          Sandbox{" "}
-          <span className="font-normal normal-case tracking-normal text-muted">
-            · change anything while it runs
-          </span>
+          {title}{" "}
+          <span className="font-normal normal-case tracking-normal text-muted">· {subtitle}</span>
         </span>
-        <span className="font-mono text-muted">{open ? "−" : "+"}</span>
+        {!alwaysOpen && <span className="font-mono text-muted">{open ? "−" : "+"}</span>}
       </button>
       {open && (
         <div className="grid gap-x-6 gap-y-4 border-t border-line p-4 sm:grid-cols-2 xl:grid-cols-3">

@@ -24,9 +24,21 @@ import { messageQueues } from "./04-communication/messageQueues";
 import { rateLimiting } from "./05-reliability/rateLimiting";
 import { redundancy } from "./05-reliability/redundancy";
 import { timeoutsRetries } from "./05-reliability/timeoutsRetries";
-import { isLesson, type Lesson, type LessonStub, type Module } from "./types";
-
-const stub = (id: string, title: string): LessonStub => ({ id, title, comingSoon: true });
+import { observability } from "./05-reliability/observability";
+import { monolithMicroservices } from "./06-architecture/monolithMicroservices";
+import { apiGateway } from "./06-architecture/apiGateway";
+import { eventDriven } from "./06-architecture/eventDriven";
+import { consensus } from "./06-architecture/consensus";
+import { auth } from "./07-security/auth";
+import { tls } from "./07-security/tls";
+import { ddos } from "./07-security/ddos";
+import { deployments } from "./08-shipping/deployments";
+import { featureFlags } from "./08-shipping/featureFlags";
+import { urlShortener } from "./09-whole-systems/urlShortener";
+import { chat } from "./09-whole-systems/chat";
+import { newsFeed } from "./09-whole-systems/newsFeed";
+import { videoStreaming } from "./09-whole-systems/videoStreaming";
+import { isLesson, type Lesson, type Module } from "./types";
 
 export const modules: Module[] = [
   {
@@ -74,52 +86,35 @@ export const modules: Module[] = [
     number: "05",
     title: "Reliability",
     color: "text-sky-400",
-    lessons: [redundancy, rateLimiting, timeoutsRetries, stub("observability", "Observability")],
+    lessons: [redundancy, rateLimiting, timeoutsRetries, observability],
   },
   {
     id: "06-architecture",
     number: "06",
     title: "Architecture",
     color: "text-teal-400",
-    lessons: [
-      stub("monolith-microservices", "Monolith vs microservices"),
-      stub("api-gateway", "API gateway & BFF"),
-      stub("event-driven", "Event-driven & CQRS"),
-      stub("consensus", "Consensus & leader election (Raft)"),
-    ],
+    lessons: [monolithMicroservices, apiGateway, eventDriven, consensus],
   },
   {
     id: "07-security",
     number: "07",
     title: "Security",
     color: "text-rose-400",
-    lessons: [
-      stub("auth", "Authentication & authorization"),
-      stub("tls", "TLS & encryption"),
-      stub("ddos", "DDoS & abuse protection"),
-    ],
+    lessons: [auth, tls, ddos],
   },
   {
     id: "08-shipping",
     number: "08",
     title: "Shipping",
     color: "text-lime-400",
-    lessons: [
-      stub("deployments", "Deployments: rolling, blue-green, canary"),
-      stub("feature-flags", "Feature flags & rollback"),
-    ],
+    lessons: [deployments, featureFlags],
   },
   {
     id: "09-whole-systems",
     number: "09",
     title: "Whole Systems",
     color: "text-slate-400",
-    lessons: [
-      stub("url-shortener", "URL shortener"),
-      stub("chat", "Chat app"),
-      stub("news-feed", "News feed"),
-      stub("video-streaming", "Video streaming"),
-    ],
+    lessons: [urlShortener, chat, newsFeed, videoStreaming],
   },
 ];
 

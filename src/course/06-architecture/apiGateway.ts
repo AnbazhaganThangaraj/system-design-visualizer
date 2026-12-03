@@ -1,0 +1,168 @@
+import { hottest, latency, originSuccess } from "../metrics";
+import type { Lesson } from "../types";
+
+const svc = { capacity: 6, serviceMs: 120, queueLimit: 10, slowRate: 0, slowMs: 2000 };
+
+export const apiGateway: Lesson = {
+  id: "api-gateway",
+  moduleId: "06-architecture",
+  title: "API gateway & BFF",
+  summary:
+    "One front door for many services: aggregate calls for clients and protect what's behind it.",
+  promise:
+    "One front door for many services: combine calls for each client and protect what's behind it.",
+  minutes: 8,
+  level: "intermediate",
+  networkMsPerPx: 0.8,
+  objectives: [
+    { id: "door", text: "What an API gateway does for clients and services" },
+    { id: "bff", text: "Aggregating calls in a backend-for-frontend" },
+    { id: "tail", text: "Why an aggregate is only as fast as its slowest call" },
+    { id: "protect", text: "Rate limiting and auth at the edge" },
+  ],
+  metrics: [
+    originSuccess("app", "App users OK"),
+    latency("p95", 1500, 2500),
+    hottest(["profile", "orders", "recs"], "Busiest service"),
+    originSuccess("scraper", "Scraper OK", true),
+  ],
+  nodes: [
+    {
+      id: "app",
+      type: "client",
+      label: "Mobile app",
+      pos: [100, 130],
+      props: { rps: 6, keys: 200, zipf: 0 },
+    },
+    {
+      id: "scraper",
+      type: "client",
+      label: "Scraper",
+      pos: [100, 300],
+      props: { rps: 0, keys: 200, zipf: 0 },
+    },
+    {
+      id: "gateway",
+      type: "rateLimiter",
+      label: "API gateway",
+      pos: [300, 212],
+      props: { enabled: false, perClient: true, limitRps: 8, burst: 8 },
+    },
+    {
+      id: "bff",
+      type: "loadBalancer",
+      label: "Mobile BFF",
+      pos: [490, 212],
+      props: { strategy: "hash", keys: 200, scatterRatio: 0 },
+    },
+    { id: "profile", type: "service", label: "Profile", pos: [690, 75], props: { ...svc } },
+    { id: "orders", type: "service", label: "Orders", pos: [690, 212], props: { ...svc } },
+    { id: "recs", type: "service", label: "Recommendations", pos: [690, 345], props: { ...svc } },
+  ],
+  edges: [
+    ["app", "gateway"],
+    ["scraper", "gateway"],
+    ["gateway", "bff"],
+    ["bff", "profile"],
+    ["bff", "orders"],
+    ["bff", "recs"],
+  ],
+  controls: [
+    { kind: "slider", target: "app.rps", label: "App traffic", min: 0, max: 30, unit: "req/s" },
+    {
+      kind: "slider",
+      target: "scraper.rps",
+      label: "Scraper traffic",
+      min: 0,
+      max: 60,
+      unit: "req/s",
+    },
+    {
+      kind: "slider",
+      target: "bff.scatterRatio",
+      label: "Requests that combine all 3 services",
+      min: 0,
+      max: 1,
+      step: 0.05,
+    },
+    {
+      kind: "slider",
+      target: "recs.slowRate",
+      label: "Recommendations: slow calls",
+      min: 0,
+      max: 1,
+      step: 0.05,
+    },
+    { kind: "toggle", target: "gateway.enabled", label: "Rate limiting at the gateway" },
+  ],
+  steps: [
+    {
+      kind: "concept",
+      short: "Front door",
+      title: "One front door",
+      text: "Clients talk to one public API gateway instead of to each service. It handles the cross-cutting work (TLS, authentication, rate limits, routing, logging) so each service doesn't have to. Each request here needs one service.",
+      highlight: ["gateway"],
+      set: {
+        "app.rps": 6,
+        "scraper.rps": 0,
+        "bff.scatterRatio": 0,
+        "recs.slowRate": 0,
+        "gateway.enabled": false,
+      },
+      covers: ["door"],
+    },
+    {
+      kind: "technique",
+      short: "Aggregate",
+      title: "Aggregate for the client (BFF)",
+      text: "The app's home screen needs a profile, recent orders and recommendations. Instead of the phone making three calls over a slow mobile network, a backend-for-frontend makes all three in parallel inside the data centre and returns one combined response.",
+      highlight: ["bff"],
+      set: { "bff.scatterRatio": 1 },
+      covers: ["bff"],
+      changes: [{ kind: "added", text: "BFF combines 3 service calls into 1 response" }],
+      goodToKnow:
+        "A BFF is a gateway shaped for one kind of client: the mobile BFF returns small payloads, the web BFF richer ones. Teams that own a client usually own its BFF.",
+    },
+    {
+      kind: "problem",
+      short: "Slowest wins",
+      title: "Only as fast as the slowest call",
+      text: "Recommendations starts stalling on 30% of calls. Every combined response waits for it, so the whole home screen slows down even though profile and orders are fast.",
+      highlight: ["recs"],
+      set: { "recs.slowRate": 0.3 },
+      covers: ["tail"],
+      changes: [{ kind: "changed", text: "Recommendations: 30% of calls take 2 s" }],
+      goodToKnow:
+        "Give each downstream call its own timeout and return what you have: a home screen without recommendations beats a spinner.",
+    },
+    {
+      kind: "problem",
+      short: "Scraper",
+      title: "A scraper hammers the API",
+      text: "Recommendations is fixed, but a scraper starts sending 40 requests a second. Every one fans out to three services, which overload, and real app users start failing too.",
+      highlight: ["scraper", "profile", "orders", "recs"],
+      set: { "recs.slowRate": 0, "scraper.rps": 40 },
+      covers: ["protect"],
+      changes: [
+        { kind: "changed", text: "Recommendations: fixed" },
+        { kind: "changed", text: "Scraper traffic 0 → 40 req/s" },
+      ],
+    },
+    {
+      kind: "technique",
+      short: "Protect",
+      title: "Protect at the edge",
+      text: "Turn on per-client rate limiting at the gateway: 8 requests a second each. The scraper gets 429s at the front door, before its requests multiply into service calls. App users recover.",
+      highlight: ["gateway"],
+      set: { "gateway.enabled": true },
+      covers: ["protect", "door"],
+      changes: [{ kind: "added", text: "Gateway rate limit: 8 req/s per client" }],
+    },
+    {
+      kind: "recap",
+      short: "Recap",
+      title: "Recap",
+      text: "An API gateway gives clients one entry point and handles auth, limits and routing in one place. A BFF combines calls for a specific client, which saves round trips but makes it wait for the slowest call. Reject bad traffic at the edge, before it fans out.",
+    },
+  ],
+};

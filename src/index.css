@@ -90,3 +90,14 @@ svg text {
     fill 0.3s,
     stroke 0.3s;
 }
+
+@media print {
+  html {
+    background: white;
+  }
+  .cheatsheet * {
+    color: #111 !important;
+    border-color: #ccc !important;
+    background: transparent !important;
+  }
+}

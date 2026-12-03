@@ -30,6 +30,6 @@ describe("search", () => {
   it("finds lessons by title and steps by content", () => {
     expect(search("cache")[0].title).toBe("Caching");
     expect(search("stampede").some((r) => r.kind === "step")).toBe(true);
-    expect(search("raft")[0].ready).toBe(false);
+    expect(search("raft")[0].ready).toBe(true);
   });
 });
