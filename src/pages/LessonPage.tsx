@@ -53,9 +53,9 @@ function LessonView({ lesson }: { lesson: Lesson }) {
   if (loaded !== lesson) return null;
 
   return (
-    <div className="grid gap-5 p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="grid gap-4 p-3 sm:gap-5 sm:p-5 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0 space-y-4">
-        <section className="space-y-4 rounded-2xl border border-line bg-panel p-4 sm:p-5">
+        <section className="space-y-4 rounded-2xl border border-line bg-panel p-3 sm:p-5">
           <LessonHeader lesson={lesson} module={module} />
           <MetricsStrip lesson={lesson} />
           <LessonCanvas />
@@ -66,7 +66,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
         <TeachingPanel lesson={lesson} />
         <Objectives lesson={lesson} />
         {stepIndex === lesson.steps.length - 1 && (
-          <div className="flex gap-2 font-mono text-xs">
+          <div className="flex flex-wrap gap-2 font-mono text-xs">
             <Link
               to={`/cheatsheets/${module.id}`}
               className="flex-1 rounded-lg border border-line px-3 py-2 text-center hover:bg-panel-2"

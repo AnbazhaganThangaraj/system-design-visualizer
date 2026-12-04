@@ -83,11 +83,11 @@ export function DesignCanvas() {
   const linkFrom = link && byId.get(link.from);
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-line bg-panel-2/40">
+    <div className="relative overflow-x-auto overflow-y-hidden rounded-xl border border-line bg-panel-2/40 [scrollbar-width:thin]">
       <svg
         ref={svgRef}
         viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-        className="block h-auto w-full touch-none select-none"
+        className="block h-auto w-full min-w-[560px] touch-pan-x touch-pan-y select-none"
         role="application"
         aria-label="Design canvas"
         onPointerMove={onMove}
@@ -144,11 +144,13 @@ export function DesignCanvas() {
                 rx={12}
                 fill="transparent"
                 className="cursor-grab active:cursor-grabbing"
+                style={{ touchAction: "none" }}
                 onPointerDown={(e) => startDrag(e, n)}
               />
               {canLink && (
                 <g
                   className="cursor-crosshair"
+                  style={{ touchAction: "none" }}
                   onPointerDown={(e) => startLink(e, n)}
                   aria-label={`Connect ${n.label}`}
                 >
@@ -181,6 +183,9 @@ export function DesignCanvas() {
           />
         )}
       </svg>
+      <p className="pointer-events-none sticky left-0 px-3 pb-2 font-mono text-[11px] text-faint sm:hidden">
+        Drag nodes to move them; swipe empty space to pan.
+      </p>
       {sim.scenario.nodes.length <= 1 && (
         <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center font-mono text-[11px] text-faint">
           Add components from the left, then drag from a node's blue dot to connect it.

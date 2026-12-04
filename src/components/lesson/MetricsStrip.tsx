@@ -38,13 +38,13 @@ export function MetricsStrip({
   const ctx = { snap, baseline, prop: (t: `${string}.${string}`) => sim.getProp(t) };
 
   return (
-    <div className="flex flex-wrap items-stretch gap-2">
+    <div className="grid grid-cols-2 items-stretch gap-2 sm:flex sm:flex-wrap">
       {lesson.metrics.map((m) => {
         const tone = m.tone?.(ctx) ?? "neutral";
         return (
           <div
             key={m.label}
-            className="relative min-w-[132px] overflow-hidden rounded-lg border border-line bg-panel px-3 py-2 pl-4"
+            className="relative min-w-0 overflow-hidden rounded-lg sm:min-w-[132px] border border-line bg-panel px-3 py-2 pl-4"
           >
             <span
               className={`absolute inset-y-2 left-1.5 w-[3px] rounded-full ${TONE_BAR[tone]}`}
@@ -52,18 +52,20 @@ export function MetricsStrip({
             <div className="font-mono text-[10px] uppercase tracking-wider text-faint">
               {m.label}
             </div>
-            <div className={`font-mono text-lg font-semibold leading-tight ${TONE_TEXT[tone]}`}>
+            <div
+              className={`truncate font-mono text-base font-semibold leading-tight sm:text-lg ${TONE_TEXT[tone]}`}
+            >
               {m.text(ctx)}
             </div>
           </div>
         );
       })}
-      <div className="ml-auto flex items-center gap-2">
+      <div className="col-span-2 flex flex-wrap items-center gap-2 sm:ml-auto">
         {shareable && (
           <button
             onClick={share}
             title="Copy a link to this step with your sandbox settings"
-            className="w-[92px] rounded-lg border border-line px-3 py-1.5 font-mono text-xs hover:bg-panel-2"
+            className="w-[92px] whitespace-nowrap rounded-lg border border-line px-3 py-1.5 font-mono text-xs hover:bg-panel-2"
           >
             {shareState === "copied"
               ? "✓ Copied"
@@ -75,18 +77,18 @@ export function MetricsStrip({
         <button
           onClick={replay}
           title="Replay this step (R)"
-          className="rounded-lg border border-line px-3 py-1.5 font-mono text-xs hover:bg-panel-2"
+          className="whitespace-nowrap rounded-lg border border-line px-3 py-1.5 font-mono text-xs hover:bg-panel-2"
         >
           ↺ Replay
         </button>
         <button
           onClick={() => setRunning(!running)}
           title="Pause or play (Space)"
-          className="w-[84px] rounded-lg border border-line px-3 py-1.5 font-mono text-xs hover:bg-panel-2"
+          className="w-[84px] whitespace-nowrap rounded-lg border border-line px-3 py-1.5 font-mono text-xs hover:bg-panel-2"
         >
           {running ? "❚❚ Pause" : "▶ Play"}
         </button>
-        <div className="flex overflow-hidden rounded-lg border border-line font-mono text-[11px]">
+        <div className="ml-auto flex overflow-hidden rounded-lg border border-line font-mono text-[11px] sm:ml-0">
           {SPEEDS.map((s) => (
             <button
               key={s}

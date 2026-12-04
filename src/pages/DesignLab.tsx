@@ -14,6 +14,7 @@ import { useSimulationStore } from "../store/simulationStore";
 export function DesignLab() {
   const design = useLabStore((s) => s.design);
   const notice = useLabStore((s) => s.notice);
+  const hasSelection = useLabStore((s) => s.selected !== null);
   const { addNode, setDesign, setTitle, rebuild, removeNode, setNotice } = useLabStore.getState();
   const lesson = useSimulationStore((s) => s.lesson);
   const [params, setParams] = useSearchParams();
@@ -73,8 +74,10 @@ export function DesignLab() {
   const issues = warnings(design);
 
   return (
-    <div className="grid gap-5 p-4 sm:p-5 lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_320px]">
-      <aside className="space-y-4 lg:sticky lg:top-[4.75rem] lg:self-start">
+    <div className="grid gap-4 p-3 sm:gap-5 sm:p-5 lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_320px]">
+      <aside
+        className={`${hasSelection ? "order-3" : "order-2"} space-y-4 lg:order-none lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:sticky lg:top-[4.75rem] lg:self-start`}
+      >
         <section className="rounded-xl border border-line bg-panel p-4">
           <h2 className="font-mono text-xs font-semibold uppercase tracking-wider">Add</h2>
           <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-1">
@@ -111,8 +114,8 @@ export function DesignLab() {
         </section>
       </aside>
 
-      <div className="min-w-0 space-y-4">
-        <section className="space-y-4 rounded-2xl border border-line bg-panel p-4 sm:p-5">
+      <div className="order-1 min-w-0 space-y-4 lg:order-none lg:col-start-2 lg:row-start-1">
+        <section className="space-y-4 rounded-2xl border border-line bg-panel p-3 sm:p-5">
           <div className="flex flex-wrap items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="font-mono text-xs text-muted">Design Lab</p>
@@ -160,7 +163,9 @@ export function DesignLab() {
         </p>
       </div>
 
-      <aside className="lg:col-start-2 xl:sticky xl:top-[4.75rem] xl:col-start-3 xl:self-start">
+      <aside
+        className={`${hasSelection ? "order-2" : "order-3"} lg:order-none lg:col-start-2 lg:row-start-2 xl:sticky xl:top-[4.75rem] xl:col-start-3 xl:row-start-1 xl:self-start`}
+      >
         <PropertiesPanel />
       </aside>
     </div>

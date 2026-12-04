@@ -33,10 +33,10 @@ export function LessonCanvas() {
 
   return (
     <div>
-      <div className="relative overflow-hidden rounded-xl border border-line bg-panel-2/40">
+      <div className="relative overflow-x-auto overflow-y-hidden rounded-xl border border-line bg-panel-2/40 [scrollbar-width:thin]">
         <svg
           viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-          className="block h-auto w-full"
+          className="block h-auto w-full min-w-[560px]"
           role="img"
           aria-label={`${scenario.title} simulation`}
         >
@@ -97,6 +97,7 @@ export function LessonCanvas() {
         </svg>
       </div>
       <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-muted">
+        <span className="w-full text-faint sm:hidden">← Swipe the diagram to see all of it →</span>
         {LEGEND.map((l) => (
           <span key={l.label} className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full" style={{ background: l.color }} />

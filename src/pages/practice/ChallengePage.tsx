@@ -60,9 +60,9 @@ function ChallengeView({ ch }: { ch: Challenge }) {
   };
 
   return (
-    <div className="grid gap-5 p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-      <div className="min-w-0 space-y-4">
-        <section className="space-y-4 rounded-2xl border border-line bg-panel p-4 sm:p-5">
+    <div className="grid gap-4 p-3 sm:gap-5 sm:p-5 xl:grid-cols-[minmax(0,1fr)_380px] xl:grid-rows-[auto_1fr]">
+      <div className="min-w-0 xl:col-start-1 xl:row-start-1">
+        <section className="space-y-4 rounded-2xl border border-line bg-panel p-3 sm:p-5">
           <div>
             <p className="font-mono text-xs text-muted">
               <Link to="/practice" className="hover:text-accent">
@@ -78,15 +78,9 @@ function ChallengeView({ ch }: { ch: Challenge }) {
           <MetricsStrip lesson={lesson} shareable={false} />
           <LessonCanvas />
         </section>
-        <SandboxPanel
-          lesson={lesson}
-          title="Your controls"
-          subtitle="traffic and hardware are fixed"
-          alwaysOpen
-        />
       </div>
 
-      <aside className="space-y-4 xl:sticky xl:top-[4.75rem] xl:self-start">
+      <aside className="space-y-4 xl:sticky xl:top-[4.75rem] xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:self-start">
         <section className="rounded-xl border border-line bg-panel p-5">
           <span className="rounded-full border border-rose-500/50 bg-rose-500/10 px-2 py-0.5 font-mono text-[11px] text-rose-700 dark:text-rose-300">
             {ch.level}
@@ -185,6 +179,14 @@ function ChallengeView({ ch }: { ch: Challenge }) {
           )}
         </section>
       </aside>
+      <div className="min-w-0 xl:col-start-1 xl:row-start-2">
+        <SandboxPanel
+          lesson={lesson}
+          title="Your controls"
+          subtitle="traffic and hardware are fixed"
+          alwaysOpen
+        />
+      </div>
     </div>
   );
 }

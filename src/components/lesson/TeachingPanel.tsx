@@ -113,7 +113,7 @@ export function TeachingPanel({ lesson }: { lesson: Lesson }) {
           <span>→</span>
         </button>
       </div>
-      <p className="mt-2 flex flex-wrap items-center justify-center gap-1 text-[11px] text-faint">
+      <p className="mt-2 hidden flex-wrap [@media(hover:hover)]:flex items-center justify-center gap-1 text-[11px] text-faint">
         <Kbd>←</Kbd>
         <Kbd>→</Kbd> step · <Kbd>R</Kbd> replay · <Kbd>Space</Kbd> pause
       </p>

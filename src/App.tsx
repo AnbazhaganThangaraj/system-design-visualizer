@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { MobileTabBar } from "./components/layout/MobileTabBar";
 import { TopNav } from "./components/layout/TopNav";
 import { CommandPalette } from "./components/search/CommandPalette";
 import { lessons } from "./course";
@@ -25,7 +26,7 @@ export default function App() {
     <BrowserRouter>
       <TopNav />
       <CommandPalette />
-      <main>
+      <main className="pb-[calc(3.75rem+env(safe-area-inset-bottom))] md:pb-0 print:pb-0">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/learn" element={<LearnIndex />} />
@@ -39,6 +40,7 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
+      <MobileTabBar />
     </BrowserRouter>
   );
 }
