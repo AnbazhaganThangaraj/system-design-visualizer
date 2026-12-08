@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Analytics } from "@vercel/analytics/react";
 import { MobileTabBar } from "./components/layout/MobileTabBar";
 import { TopNav } from "./components/layout/TopNav";
 import { CommandPalette } from "./components/search/CommandPalette";
@@ -41,6 +42,7 @@ export default function App() {
         </Routes>
       </main>
       <MobileTabBar />
+      <Analytics />
     </BrowserRouter>
   );
 }
