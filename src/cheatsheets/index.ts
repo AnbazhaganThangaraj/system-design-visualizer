@@ -146,6 +146,16 @@ export const cheatsheets: Cheatsheet[] = [
         ],
       },
       {
+        title: "CAP and consistency",
+        points: [
+          "CAP: during a network partition, choose consistency (refuse some requests) or availability (serve possibly stale data).",
+          "PACELC: else, with no partition, choose latency or consistency (sync replication is slower but fresh).",
+          "CP examples: etcd, ZooKeeper, HBase. AP examples: Cassandra, DynamoDB (default), DNS.",
+          "Quorums: with N copies, writes wait for W, reads ask R. R + W > N means reads see the latest write (N=3, W=2, R=2).",
+          "Eventual consistency needs a reconciliation rule: last-write-wins, version vectors, or merging (CRDTs).",
+        ],
+      },
+      {
         title: "Sharding",
         points: [
           "Split data across nodes by a shard key. Range is good for scans but prone to hot spots; hash spreads evenly.",
@@ -193,6 +203,15 @@ export const cheatsheets: Cheatsheet[] = [
         points: [
           "A topic gives every subscriber its own copy; each reads at its own pace.",
           "Logs like Kafka keep history: new consumers can replay; partitions give order per key and parallelism.",
+        ],
+      },
+      {
+        title: "API design",
+        points: [
+          "REST: resources + HTTP verbs, cacheable, the default for public APIs. gRPC: typed binary over HTTP/2, fast for service-to-service. GraphQL: clients pick fields, one round trip, harder to cache.",
+          "Paginate every list, preferably with cursors (after=<id>) rather than offsets.",
+          "GET, PUT, DELETE are idempotent; make POST safe to retry with an idempotency key the server remembers.",
+          "Version (/v1 or a header), use consistent status codes (400, 401, 403, 404, 409, 429, 503), and rate-limit per client.",
         ],
       },
       {
@@ -405,6 +424,31 @@ export const cheatsheets: Cheatsheet[] = [
         points: [
           "Fan-out on write (precomputed timelines) for most users; fan-out on read for celebrities.",
           "Timelines in a cache, posts in a sharded store; rank at read time.",
+        ],
+      },
+      {
+        title: "Rate limiter",
+        points: [
+          "Clarify: limit per user, key or IP; how much; where (API gateway); respond 429 with Retry-After.",
+          "Per-server counters leak (N servers ≈ N × the limit); keep counters in a shared store like Redis with atomic increments.",
+          "Token bucket allows bursts; fixed windows double-burst at edges; sliding windows are smoother but use more memory.",
+          "Decide whether to fail open or closed if the counter store is down.",
+        ],
+      },
+      {
+        title: "Notification system",
+        points: [
+          "Accept events fast, then deliver asynchronously via a topic with a queue and workers per channel (email, SMS, push).",
+          "Retry with backoff, dead-letter what keeps failing, deduplicate by notification id.",
+          "Check user preferences and per-user limits; give urgent messages (login codes) a priority queue.",
+        ],
+      },
+      {
+        title: "Typeahead",
+        points: [
+          "A request per keystroke: debounce on the client and cancel stale requests.",
+          "Cache popular prefixes (browser, CDN, server); prefixes are heavily skewed.",
+          "A trie with precomputed top-k completions per node; rebuilt offline from query logs and swapped in; shard by prefix.",
         ],
       },
       {

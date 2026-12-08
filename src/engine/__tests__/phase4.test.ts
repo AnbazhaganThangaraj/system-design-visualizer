@@ -232,3 +232,69 @@ describe("auth, flags, TLS, WAF", () => {
     );
   });
 });
+
+describe("API design: duplicates and response size", () => {
+  const scenario = (props: Props): Scenario => ({
+    id: "api",
+    title: "api",
+    summary: "",
+    controls: [],
+    steps: [],
+    nodes: [
+      {
+        id: "c",
+        type: "client" as const,
+        label: "c",
+        pos: [0, 0] as [number, number],
+        props: { rps: 10, keys: 500, writeRatio: 0.5 },
+      },
+      {
+        id: "api",
+        type: "app" as const,
+        label: "api",
+        pos: [100, 0] as [number, number],
+        props: { capacity: 40, workMs: 10, timeoutMs: 500, retries: 2, backoffMs: 50 },
+      },
+      {
+        id: "db",
+        type: "service" as const,
+        label: "db",
+        pos: [200, 0] as [number, number],
+        props: {
+          capacity: 20,
+          serviceMs: 50,
+          queueLimit: 50,
+          slowRate: 0.3,
+          slowMs: 1500,
+          trackDuplicates: true,
+          ...props,
+        },
+      },
+    ],
+    edges: [
+      ["c", "api"],
+      ["api", "db"],
+    ] as [string, string][],
+  });
+  const run = (props: Props) => {
+    const sim = new Simulation(scenario(props));
+    for (let t = 0; t < 15_000; t += 16) sim.step(16);
+    return sim.snapshot();
+  };
+
+  it("retried writes that already succeeded count as duplicates", () => {
+    expect(run({}).counters.duplicates ?? 0).toBeGreaterThan(0);
+  });
+
+  it("idempotency keys stop duplicates", () => {
+    const snap = run({ idempotencyKeys: true });
+    expect(snap.counters.duplicates ?? 0).toBe(0);
+    expect(snap.counters.deduped ?? 0).toBeGreaterThan(0);
+  });
+
+  it("big list responses take longer", () => {
+    const fast = run({ slowRate: 0, itemsPerResponse: 50, msPerItem: 1 });
+    const slow = run({ slowRate: 0, itemsPerResponse: 2000, msPerItem: 1 });
+    expect(slow.metrics.p50).toBeGreaterThan(fast.metrics.p50 + 500);
+  });
+});

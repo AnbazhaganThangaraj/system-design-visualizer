@@ -9,6 +9,10 @@ interface DbMem {
   versions?: Record<number, number>;
   /** key → packet id holding the row lock. */
   locks?: Record<number, number>;
+  /** Original request ids whose write was applied (for duplicate detection). */
+  applied?: Record<number, true>;
+  /** Times of recent duplicate writes, for a rolling count. */
+  duplicateTimes?: number[];
 }
 
 interface DbJob extends Job {
@@ -25,6 +29,7 @@ const db = (node: RuntimeNode) => node.mem as DbMem;
  * - `serviceMs`, plus `slowMs` for a `slowRate` share of requests
  * - with `rows` (thousands): reads scan the table unless `indexes` ≥ 1, writes pay `indexCostMs` per index
  * - with `replication: "sync"`: writes also wait `syncWaitMs` for a replica to confirm
+ * - reads returning `itemsPerResponse` items pay `msPerItem` each (unpaginated list endpoints)
  */
 function serviceTime(node: RuntimeNode, packet: Packet, ctx: SimContext): number {
   let t = num(node.props, "serviceMs", 300);
@@ -38,6 +43,7 @@ function serviceTime(node: RuntimeNode, packet: Packet, ctx: SimContext): number
   if (packet.op === "write" && str(node.props, "replication", "async") === "sync")
     t += num(node.props, "syncWaitMs", 0);
   if (packet.op === "write") t += num(node.props, "writeExtraMs", 0);
+  else t += num(node.props, "itemsPerResponse", 0) * num(node.props, "msPerItem", 0);
   // TLS: a share of requests open a new connection and pay for a full handshake.
   const handshakes = num(node.props, "handshakeRatio", 0);
   if (handshakes > 0 && ctx.rng() < handshakes) t += num(node.props, "handshakeMs", 0);
@@ -72,6 +78,29 @@ function commit(node: RuntimeNode, job: DbJob, ctx: SimContext): boolean {
   (m.commits ??= {})[key] = ctx.now;
   if (m.locks?.[key] === job.packet.id) delete m.locks[key];
   return true;
+}
+
+/**
+ * With `trackDuplicates`, a write whose original request was already applied (a retry after a
+ * timeout) is a duplicate, e.g. a second charge. With `idempotencyKeys`, it's recognised and
+ * answered without applying it again.
+ */
+function applyWrite(node: RuntimeNode, job: DbJob, ctx: SimContext): boolean {
+  const original = job.packet.parentId;
+  if (bool(node.props, "trackDuplicates") && original !== undefined) {
+    const m = db(node);
+    const applied = (m.applied ??= {});
+    if (applied[original]) {
+      if (bool(node.props, "idempotencyKeys")) {
+        bump(ctx, "deduped");
+        return true;
+      }
+      bump(ctx, "duplicates");
+      (m.duplicateTimes ??= []).push(ctx.now);
+    }
+    applied[original] = true;
+  }
+  return commit(node, job, ctx);
 }
 
 /**
@@ -217,7 +246,7 @@ export function createServer({ rejectWhenFull }: { rejectWhenFull: boolean }): B
           node.served++;
           recordResidence(node, ctx.now - (job.queuedAt ?? job.startedAt ?? ctx.now), ctx.now);
           if (failRate > 0 && ctx.rng() < failRate) job.packet.ok = false;
-          else if (job.packet.op === "write") job.packet.ok = commit(node, job, ctx);
+          else if (job.packet.op === "write") job.packet.ok = applyWrite(node, job, ctx);
           else markStale(node, job.packet, ctx);
           ctx.respond(job.packet);
         }
@@ -235,7 +264,10 @@ export function createServer({ rejectWhenFull }: { rejectWhenFull: boolean }): B
 
     extra(node, ctx) {
       const locks = db(node).locks;
+      const dups = db(node).duplicateTimes ?? [];
+      while (dups.length && dups[0] < ctx.now - 10_000) dups.shift();
       return {
+        duplicates: dups.length,
         blocked: (node.active as DbJob[]).filter((j) => j.blocked).length,
         locks: locks ? Object.keys(locks).length : 0,
         p50Ms: residenceP50(node, ctx.now),

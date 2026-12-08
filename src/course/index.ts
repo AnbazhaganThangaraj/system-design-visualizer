@@ -38,6 +38,11 @@ import { urlShortener } from "./09-whole-systems/urlShortener";
 import { chat } from "./09-whole-systems/chat";
 import { newsFeed } from "./09-whole-systems/newsFeed";
 import { videoStreaming } from "./09-whole-systems/videoStreaming";
+import { capConsistency } from "./03-data/capConsistency";
+import { apiDesign } from "./04-communication/apiDesign";
+import { rateLimiterDesign } from "./09-whole-systems/rateLimiterDesign";
+import { notifications } from "./09-whole-systems/notifications";
+import { typeahead } from "./09-whole-systems/typeahead";
 import { isLesson, type Lesson, type Module } from "./types";
 
 export const modules: Module[] = [
@@ -67,6 +72,7 @@ export const modules: Module[] = [
       cacheInvalidation,
       replication,
       readReplicas,
+      capConsistency,
       sharding,
       consistentHashing,
       transactions,
@@ -79,7 +85,7 @@ export const modules: Module[] = [
     number: "04",
     title: "Communication",
     color: "text-orange-400",
-    lessons: [syncAsync, messageQueues, pubSub, websockets],
+    lessons: [syncAsync, messageQueues, pubSub, websockets, apiDesign],
   },
   {
     id: "05-reliability",
@@ -114,7 +120,15 @@ export const modules: Module[] = [
     number: "09",
     title: "Whole Systems",
     color: "text-slate-400",
-    lessons: [urlShortener, chat, newsFeed, videoStreaming],
+    lessons: [
+      urlShortener,
+      chat,
+      newsFeed,
+      videoStreaming,
+      rateLimiterDesign,
+      notifications,
+      typeahead,
+    ],
   },
 ];
 

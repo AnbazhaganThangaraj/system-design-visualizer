@@ -6,25 +6,25 @@ Frontend only. Everything runs in the browser, and it deploys free as a static s
 
 ## Course
 
-9 modules, **all 40 lessons built:**
+9 modules, **45 lessons:**
 
-| Module                    | Built lessons                                                                                                                                                                                     |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 01 Foundations (3/3)      | Client–server & the request lifecycle · Latency vs throughput · Back-of-envelope estimates                                                                                                        |
-| 02 Scaling (5/5)          | Single server & vertical scaling · Load balancing · Stateless services & sessions · Auto-scaling · CDN & the edge                                                                                 |
-| 03 Data & Storage (11/11) | SQL vs NoSQL · Indexes · Caching · Cache invalidation & eviction · Replication · Read replicas & lag · Sharding · Consistent hashing · Transactions & isolation · Object storage · Search indexes |
-| 04 Communication (4/4)    | Sync vs async · Message queues · Pub/sub & event streams · WebSockets & long polling                                                                                                              |
-| 05 Reliability (4/4)      | Redundancy & failover · Rate limiting · Timeouts, retries & circuit breakers · Observability                                                                                                      |
-| 06 Architecture (4/4)     | Monolith vs microservices · API gateway & BFF · Event-driven & CQRS · Consensus & leader election (Raft)                                                                                          |
-| 07 Security (3/3)         | Authentication & authorization · TLS & encryption · DDoS & abuse protection                                                                                                                       |
-| 08 Shipping (2/2)         | Deployments: rolling, blue-green, canary · Feature flags & rollback                                                                                                                               |
-| 09 Whole Systems (4/4)    | URL shortener · Chat app · News feed · Video streaming                                                                                                                                            |
+| Module                    | Built lessons                                                                                                                                                                                                         |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 01 Foundations (3/3)      | Client–server & the request lifecycle · Latency vs throughput · Back-of-envelope estimates                                                                                                                            |
+| 02 Scaling (5/5)          | Single server & vertical scaling · Load balancing · Stateless services & sessions · Auto-scaling · CDN & the edge                                                                                                     |
+| 03 Data & Storage (12/12) | SQL vs NoSQL · Indexes · Caching · Cache invalidation & eviction · Replication · Read replicas & lag · CAP & consistency · Sharding · Consistent hashing · Transactions & isolation · Object storage · Search indexes |
+| 04 Communication (5/5)    | Sync vs async · Message queues · Pub/sub & event streams · WebSockets & long polling · API design                                                                                                                     |
+| 05 Reliability (4/4)      | Redundancy & failover · Rate limiting · Timeouts, retries & circuit breakers · Observability                                                                                                                          |
+| 06 Architecture (4/4)     | Monolith vs microservices · API gateway & BFF · Event-driven & CQRS · Consensus & leader election (Raft)                                                                                                              |
+| 07 Security (3/3)         | Authentication & authorization · TLS & encryption · DDoS & abuse protection                                                                                                                                           |
+| 08 Shipping (2/2)         | Deployments: rolling, blue-green, canary · Feature flags & rollback                                                                                                                                                   |
+| 09 Whole Systems (7/7)    | URL shortener · Chat app · News feed · Video streaming · Rate limiter · Notification system · Typeahead                                                                                                               |
 
 Each lesson page has a course sidebar with progress, a live metrics strip, the simulation canvas, a step timeline, and a teaching panel with "Good to know", "What changed" (with a live before → after metric) and objectives. Keyboard: ← → step, R replay, Space pause, ⌘K / Ctrl+K search. **Share** copies a link to the current step with your sandbox settings. Light and dark themes.
 
 ## Practice, Design Lab, Cheatsheets
 
-- **Practice** (`/practice`): 16 challenges, each a failing system built on a lesson's simulation, such as "a bot is eating the API" or "roll back, fast". You get only the relevant controls; every goal must hold for 10 seconds of simulated time to pass. Hints and a one-click solution are included. There's also a short multiple-choice quiz for each module, with explanations that link back to the lessons.
+- **Practice** (`/practice`): 18 challenges, each a failing system built on a lesson's simulation, such as "a bot is eating the API" or "roll back, fast". You get only the relevant controls; every goal must hold for 10 seconds of simulated time to pass. Hints and a one-click solution are included. There's also a short multiple-choice quiz for each module, with explanations that link back to the lessons.
 - **Design Lab** (`/design-lab`): a blank canvas running the same engine. Add users, load balancers, servers, app servers, databases, caches, queues and rate limiters; drag to move, drag from a node's dot to connect, and tune each node while it runs. It warns about designs that won't work (nothing behind a cache, unreachable nodes) and refuses loops. Designs save in the browser and can be shared as a link. Start from a template, or open any lesson's diagram with **Open in Design Lab** on its last step.
 - **Cheatsheets** (`/cheatsheets`): one printable page per module with numbers to know, rules of thumb, trade-offs and interview talking points.
 

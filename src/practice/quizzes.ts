@@ -149,6 +149,25 @@ export const quizzes: Quiz[] = [
         lessonId: "read-replicas",
       },
       {
+        q: "During a network partition, a CP database will…",
+        options: [
+          "Keep accepting all writes on every copy",
+          "Refuse some requests rather than risk inconsistent data",
+          "Lose all its data",
+          "Switch to eventual consistency automatically",
+        ],
+        answer: 1,
+        why: "CAP forces a choice during a partition. CP systems stay correct by rejecting requests that can't reach a majority; AP systems stay up and reconcile later.",
+        lessonId: "cap-consistency",
+      },
+      {
+        q: "With 3 replicas, which quorum settings guarantee reads see the latest write?",
+        options: ["W=1, R=1", "W=1, R=2", "W=2, R=2", "W=2, R=1"],
+        answer: 2,
+        why: "Reads are consistent when R + W > N. With N = 3, W = 2 and R = 2 overlap on at least one copy, and still tolerate one copy down.",
+        lessonId: "cap-consistency",
+      },
+      {
         q: "Why does consistent hashing beat hash-mod-N when adding a node?",
         options: [
           "It's faster to compute",
@@ -212,6 +231,30 @@ export const quizzes: Quiz[] = [
         answer: 1,
         why: "A work queue hands each message to one worker. A topic fans each event out to every subscriber, each reading at its own pace.",
         lessonId: "pub-sub",
+      },
+      {
+        q: "A client retries a POST /payments after a timeout. How do you avoid charging twice?",
+        options: [
+          "Never retry",
+          "Send an idempotency key; the server returns the original result for repeats",
+          "Use GET instead of POST",
+          "Increase the timeout to 60 seconds",
+        ],
+        answer: 1,
+        why: "The first request may have succeeded even though the client timed out. An idempotency key lets the server recognise the retry and not apply it again.",
+        lessonId: "api-design",
+      },
+      {
+        q: "Why prefer cursor pagination over page numbers (offsets)?",
+        options: [
+          "Cursors are shorter to type",
+          "Offsets get slower deep in a list and skip or repeat items when data changes",
+          "Offsets don't work with REST",
+          "Cursors return more items",
+        ],
+        answer: 1,
+        why: 'OFFSET 10000 still scans the skipped rows, and inserts shift pages. A cursor ("after this id") jumps straight to the next item.',
+        lessonId: "api-design",
       },
       {
         q: "Why do chat apps use WebSockets instead of frequent polling?",
@@ -455,6 +498,25 @@ export const quizzes: Quiz[] = [
         answer: 2,
         why: "The hybrid approach avoids millions of timeline writes per celebrity post. Their recent posts are fetched when a follower loads the feed.",
         lessonId: "news-feed",
+      },
+      {
+        q: "A rate limit of 10 req/s is enforced by each of 4 API servers separately. Roughly how much can one client get?",
+        options: ["10 req/s", "About 40 req/s", "2.5 req/s", "Unlimited"],
+        answer: 1,
+        why: "The load balancer spreads the client across all four, and each allows 10. Shared counters (e.g. in Redis) make the limit hold fleet-wide.",
+        lessonId: "rate-limiter-design",
+      },
+      {
+        q: "In a typeahead service, what keeps request volume manageable?",
+        options: [
+          "Querying the database with LIKE 'prefix%' on every keystroke",
+          "Client-side debouncing plus caching popular prefixes",
+          "Disabling suggestions for short prefixes only",
+          "Synchronous replication",
+        ],
+        answer: 1,
+        why: "Debouncing cuts requests from fast typists, and skewed prefixes make a small cache very effective. The rest is served from a trie with precomputed top results.",
+        lessonId: "typeahead",
       },
       {
         q: "How do video platforms stream smoothly on changing networks?",

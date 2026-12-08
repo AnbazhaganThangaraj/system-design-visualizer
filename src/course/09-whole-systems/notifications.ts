@@ -1,0 +1,172 @@
+import { extraNum, latency, originSuccess } from "../metrics";
+import type { Lesson } from "../types";
+
+const backlogTone = (v: number) => (v >= 50 ? "bad" : v >= 10 ? "warn" : "good");
+
+export const notifications: Lesson = {
+  id: "notification-system",
+  moduleId: "09-whole-systems",
+  title: "Notification system",
+  summary: "Send email, SMS and push reliably: queues per channel, retries and dead letters.",
+  promise:
+    "Design a notification service that accepts events instantly and delivers them reliably over flaky providers.",
+  minutes: 10,
+  level: "intermediate",
+  networkMsPerPx: 0.5,
+  objectives: [
+    { id: "requirements", text: "Requirements and delivery guarantees" },
+    { id: "async", text: "Accept fast, deliver in the background" },
+    { id: "channels", text: "Independent queues per channel" },
+    { id: "retries", text: "Retries, dead letters and deduplication" },
+  ],
+  metrics: [
+    originSuccess("events", "Events accepted"),
+    latency("p95", 800, 2000),
+    extraNum("topic", "lag:email", "Email backlog", (v) => `${v}`, backlogTone),
+    extraNum("topic", "deadLetters", "Dead letters", String, (v) => (v === 0 ? "good" : "warn")),
+  ],
+  nodes: [
+    {
+      id: "events",
+      type: "client",
+      label: "App events",
+      pos: [90, 210],
+      props: { rps: 8 },
+    },
+    {
+      id: "api",
+      type: "app",
+      label: "Notification API",
+      pos: [270, 210],
+      props: { capacity: 30, queueLimit: 20, workMs: 30, callTarget: "email", timeoutMs: 3000 },
+    },
+    {
+      id: "topic",
+      type: "queue",
+      label: "Notifications topic",
+      pos: [470, 210],
+      props: { fanout: true, queueLimit: 1000, retention: 1000, maxRetries: 3, hidden: true },
+    },
+    {
+      id: "email",
+      type: "service",
+      label: "Email provider",
+      pos: [700, 70],
+      props: { capacity: 2, serviceMs: 800, queueLimit: 3, failRate: 0 },
+    },
+    {
+      id: "sms",
+      type: "service",
+      label: "SMS provider",
+      pos: [700, 210],
+      props: { capacity: 4, serviceMs: 300, queueLimit: 3, failRate: 0 },
+    },
+    {
+      id: "push",
+      type: "service",
+      label: "Push (APNs / FCM)",
+      pos: [700, 350],
+      props: { capacity: 6, serviceMs: 100, queueLimit: 3, failRate: 0 },
+    },
+  ],
+  edges: [
+    ["events", "api"],
+    ["api", "email"],
+    ["api", "topic"],
+    ["topic", "email"],
+    ["topic", "sms"],
+    ["topic", "push"],
+  ],
+  callLabels: false,
+  controls: [
+    { kind: "slider", target: "events.rps", label: "Events", min: 0, max: 30, unit: "/s" },
+    {
+      kind: "select",
+      target: "api.callTarget",
+      label: "On each event",
+      options: [
+        { value: "email", label: "Send the email and wait" },
+        { value: "topic", label: "Publish to the topic" },
+      ],
+    },
+    { kind: "toggle", target: "topic.hidden", label: "Notifications topic", invert: true },
+    { kind: "slider", target: "email.capacity", label: "Email workers", min: 1, max: 12 },
+    {
+      kind: "slider",
+      target: "sms.failRate",
+      label: "SMS provider errors",
+      min: 0,
+      max: 1,
+      step: 0.05,
+    },
+    {
+      kind: "slider",
+      target: "topic.maxRetries",
+      label: "Retries before dead letter",
+      min: 0,
+      max: 5,
+    },
+  ],
+  steps: [
+    {
+      kind: "concept",
+      short: "Requirements",
+      title: "Requirements",
+      text: "Other services send events (\"order shipped\", \"login code\"); we turn them into email, SMS and push messages. Don't slow the callers down, don't lose messages, don't send duplicates, and respect each user's preferences. Providers are slow and sometimes fail.",
+      highlight: ["events", "api"],
+      set: {
+        "events.rps": 1.5,
+        "api.callTarget": "email",
+        "topic.hidden": true,
+        "email.capacity": 2,
+        "sms.failRate": 0,
+        "topic.maxRetries": 3,
+      },
+      covers: ["requirements"],
+    },
+    {
+      kind: "problem",
+      short: "Inline",
+      title: "Sending inline",
+      text: "The first version calls the email provider and waits. Each email takes about 800 ms and two can be in flight, so about 2.5 a second get through. At 8 events a second, callers time out and events are lost.",
+      highlight: ["api", "email"],
+      set: { "events.rps": 8 },
+      covers: ["async"],
+      changes: [{ kind: "changed", text: "Events 1.5 → 8 per second" }],
+    },
+    {
+      kind: "technique",
+      short: "Topic",
+      title: "Accept, then deliver in the background",
+      text: "The API validates the event, publishes it to a topic and replies straight away. Each channel has its own subscriber queue and workers, so slow email doesn't hold up push. Email still falls behind with two workers, so give it eight.",
+      highlight: ["topic", "email"],
+      set: { "topic.hidden": false, "api.callTarget": "topic", "email.capacity": 8 },
+      covers: ["async", "channels"],
+      changes: [
+        { kind: "added", text: "Topic with a queue per channel" },
+        { kind: "changed", text: "Email workers 2 → 8" },
+      ],
+    },
+    {
+      kind: "problem",
+      short: "Flaky SMS",
+      title: "The SMS provider gets flaky",
+      text: "The SMS provider starts failing 30% of requests. Failed messages go back on the queue and are retried, so almost all still arrive. After two retries, the few that still fail move to a dead-letter queue for someone to inspect, instead of retrying forever.",
+      highlight: ["sms", "topic"],
+      set: { "sms.failRate": 0.3, "topic.maxRetries": 2 },
+      covers: ["retries"],
+      changes: [
+        { kind: "added", text: "SMS provider fails 30% of requests" },
+        { kind: "changed", text: "Retries before dead letter: 3 → 2" },
+      ],
+      goodToKnow:
+        "Retries mean a message can be sent twice. Give each notification an id and have workers skip ids they've already sent (deduplication), so users don't get the same SMS twice.",
+    },
+    {
+      kind: "recap",
+      short: "Recap",
+      title: "Recap",
+      text: "Accept events fast and deliver asynchronously, with a queue and workers per channel. Retry with backoff, dead-letter what keeps failing, and deduplicate by notification id. Also check user preferences and per-user rate limits before sending, and give urgent messages (login codes) their own high-priority queue so a marketing blast can't delay them.",
+    },
+  ],
+};

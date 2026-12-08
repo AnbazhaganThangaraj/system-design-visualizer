@@ -336,6 +336,41 @@ export const challenges: Challenge[] = [
       "A WAF looks at fingerprints, behaviour and reputation rather than just the address, which catches distributed attacks a per-IP limit can't.",
   },
   {
+    id: "double-charge",
+    title: "Charged twice",
+    lessonId: "api-design",
+    fromStep: 3,
+    level: "medium",
+    brief:
+      "Customers are reporting double charges. The app retries orders that time out, but many of those orders had actually gone through. Stop the duplicates without making more checkouts fail.",
+    start: {},
+    controls: ["api.timeoutMs", "api.retries", "orders.idempotencyKeys"],
+    goals: [counterSteady("duplicates", "No new duplicate charges"), okAtLeast(0.99)],
+    hints: [
+      "Turning retries off stops duplicates, but what happens to the orders that time out?",
+      "How could the service recognise a retry of an order it already processed?",
+    ],
+    solution: { "orders.idempotencyKeys": true },
+    explanation:
+      "An idempotency key sent with each order and reused on retries lets the service return the original result instead of charging again, so retries stay safe.",
+  },
+  {
+    id: "stay-up",
+    title: "Stay up during the split",
+    lessonId: "cap-consistency",
+    fromStep: 2,
+    level: "easy",
+    brief:
+      "A network partition has cut the leader off from the other two copies, and the database is refusing writes. This data is a shopping cart: a slightly stale cart is fine, an error is not. Keep every request succeeding.",
+    start: {},
+    controls: ["router.quorum", "n1.replication"],
+    goals: [okAtLeast(0.99)],
+    hints: ["Which matters more for a cart during a partition: consistency or availability?"],
+    solution: { "router.quorum": false },
+    explanation:
+      "Dropping the majority requirement makes the cart AP: writes keep landing on the reachable copy, and the others reconcile when the partition heals.",
+  },
+  {
     id: "lost-tickets",
     title: "Double-sold tickets",
     lessonId: "transactions",

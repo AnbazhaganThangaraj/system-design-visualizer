@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { lessons, modules, totalLessons } from ".";
 import { Simulation } from "../engine/Simulation";
 
-it("has 9 modules and 40 lesson slots with unique ids", () => {
+it("has 9 modules and 45 lessons with unique ids", () => {
   expect(modules).toHaveLength(9);
-  expect(totalLessons).toBe(40);
+  expect(totalLessons).toBe(45);
   const ids = modules.flatMap((m) => m.lessons.map((l) => l.id));
   expect(new Set(ids).size).toBe(ids.length);
 });

@@ -1,0 +1,132 @@
+import { hitRate, latency, loadOn, successRate } from "../metrics";
+import type { Lesson } from "../types";
+
+export const typeahead: Lesson = {
+  id: "typeahead",
+  moduleId: "09-whole-systems",
+  title: "Typeahead / autocomplete",
+  summary:
+    "Suggest completions on every keystroke: fewer requests, cached prefixes, tries built offline.",
+  promise:
+    "Design search suggestions that keep up with every keystroke and still answer in milliseconds.",
+  minutes: 9,
+  level: "intermediate",
+  networkMsPerPx: 0.15,
+  objectives: [
+    { id: "shape", text: "Traffic shape: a request per keystroke" },
+    { id: "debounce", text: "Cutting requests on the client" },
+    { id: "cache", text: "Caching popular prefixes" },
+    { id: "trie", text: "Tries with precomputed top results, built offline" },
+  ],
+  metrics: [
+    successRate(),
+    latency("p50", 300, 600),
+    hitRate("cache", "Prefix cache hit rate"),
+    loadOn("suggest", "Load on suggestion service"),
+  ],
+  nodes: [
+    {
+      id: "users",
+      type: "client",
+      label: "People typing",
+      pos: [90, 210],
+      props: { rps: 20, keys: 2000, zipf: 1.2 },
+    },
+    {
+      id: "api",
+      type: "app",
+      label: "Suggest API",
+      pos: [280, 210],
+      props: { capacity: 80, queueLimit: 40, workMs: 10 },
+    },
+    {
+      id: "cache",
+      type: "cache",
+      label: "Prefix cache",
+      pos: [500, 210],
+      props: { enabled: false, size: 300, ttlMs: 60_000 },
+    },
+    {
+      id: "suggest",
+      type: "service",
+      label: "Trie service",
+      pos: [715, 210],
+      props: { capacity: 4, serviceMs: 100, queueLimit: 20 },
+    },
+  ],
+  callLabels: false,
+  edges: [
+    ["users", "api"],
+    ["api", "cache"],
+    ["cache", "suggest"],
+  ],
+  controls: [
+    {
+      kind: "slider",
+      target: "users.rps",
+      label: "Requests (keystrokes)",
+      min: 0,
+      max: 100,
+      unit: "req/s",
+    },
+    { kind: "toggle", target: "cache.enabled", label: "Prefix cache" },
+    {
+      kind: "slider",
+      target: "cache.size",
+      label: "Cache size (prefixes)",
+      min: 0,
+      max: 1000,
+      step: 50,
+    },
+  ],
+  steps: [
+    {
+      kind: "concept",
+      short: "Shape",
+      title: "A request per keystroke",
+      text: 'Typing "system design" sends a request after every letter: s, sy, sys… Each returns the top 5 completions, ideally within about 100 ms so it keeps up with typing. The suggestion service can answer about 40 a second.',
+      highlight: ["users", "suggest"],
+      set: { "users.rps": 20, "cache.enabled": false, "cache.size": 300 },
+      covers: ["shape"],
+    },
+    {
+      kind: "problem",
+      short: "Busy",
+      title: "Peak hour",
+      text: "At peak, 70 keystrokes a second arrive. The suggestion service is overloaded, suggestions lag behind typing, and some fail.",
+      highlight: ["suggest"],
+      set: { "users.rps": 70 },
+      covers: ["shape"],
+      changes: [{ kind: "changed", text: "Keystrokes 20 → 70 per second" }],
+    },
+    {
+      kind: "technique",
+      short: "Debounce",
+      title: "Debounce on the client",
+      text: "The browser waits until the user pauses for about 150 ms before asking, and cancels requests for prefixes they've typed past. Fast typists send far fewer requests, roughly half here.",
+      highlight: ["users"],
+      set: { "users.rps": 35 },
+      covers: ["debounce"],
+      changes: [{ kind: "changed", text: "Requests 70 → 35 per second (debounced)" }],
+    },
+    {
+      kind: "technique",
+      short: "Cache",
+      title: "Cache popular prefixes",
+      text: 'Prefixes are very skewed: "a", "how to", "weather" are asked constantly. A small cache of popular prefixes answers most requests in a few milliseconds; the trie only sees the long tail.',
+      highlight: ["cache"],
+      set: { "cache.enabled": true },
+      covers: ["cache"],
+      changes: [{ kind: "added", text: "Prefix cache (300 prefixes)" }],
+      goodToKnow:
+        'Short prefixes can also be cached in the browser and at the CDN, since everyone typing "w" gets the same answer.',
+    },
+    {
+      kind: "recap",
+      short: "Recap",
+      title: "Recap",
+      text: "Debounce on the client, cache popular prefixes, and serve the rest from a trie where each node stores its top completions, so a lookup is just a walk down the prefix. Build the trie offline from query logs (say, hourly) and swap it in, rather than updating it on every search. Shard by prefix when it outgrows one machine.",
+      covers: ["trie"],
+    },
+  ],
+};

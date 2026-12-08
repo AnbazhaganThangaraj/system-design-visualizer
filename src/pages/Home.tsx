@@ -30,7 +30,7 @@ export function Home() {
           {
             to: "/practice",
             title: "Practice",
-            text: "16 broken systems to fix, plus a quiz per module.",
+            text: "18 broken systems to fix, plus a quiz per module.",
           },
           {
             to: "/design-lab",
