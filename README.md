@@ -22,6 +22,12 @@ Frontend only. Everything runs in the browser, and it deploys free as a static s
 
 Each lesson page has a course sidebar with progress, a live metrics strip, the simulation canvas, a step timeline, and a teaching panel with "Good to know", "What changed" (with a live before → after metric) and objectives. Keyboard: ← → step, R replay, Space pause, ⌘K / Ctrl+K search. **Share** copies a link to the current step with your sandbox settings. Light and dark themes.
 
+## Coding (DSA)
+
+`/coding` groups interview problems by pattern, in JavaScript. Each problem has the statement in plain words, the path from brute force to the optimal idea, an animated walkthrough synced to the solution's code, common mistakes, follow-ups and how to explain it out loud. **Try it yourself** runs your code against tests in a Web Worker (stopped after 3 s, so infinite loops are safe). Problems you submitted yourself also show your solution with a review.
+
+So far: **Arrays & hashing** (Valid Anagram, Two Sum, Contains Duplicate, First Unique Character, Majority Element, Group Anagrams, Intersection of Two Arrays, Length of Last Word). Code lives in `src/coding/`; `coding.test.ts` checks every reference solution, example and walkthrough.
+
 ## Practice, Design Lab, Cheatsheets
 
 - **Practice** (`/practice`): 18 challenges, each a failing system built on a lesson's simulation, such as "a bot is eating the API" or "roll back, fast". You get only the relevant controls; every goal must hold for 10 seconds of simulated time to pass. Hints and a one-click solution are included. There's also a short multiple-choice quiz for each module, with explanations that link back to the lessons.

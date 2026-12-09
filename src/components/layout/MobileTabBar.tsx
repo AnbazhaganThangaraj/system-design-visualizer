@@ -8,6 +8,7 @@ export function MobileTabBar() {
   const path = useLocation().pathname;
   const tabs = [
     { to: `/learn/${lastLessonId}`, label: "Learn", icon: "◧", active: path.startsWith("/learn") },
+    { to: "/coding", label: "Coding", icon: "{}", active: path.startsWith("/coding") },
     { to: "/practice", label: "Practice", icon: "◎", active: path.startsWith("/practice") },
     { to: "/design-lab", label: "Lab", icon: "⬡", active: path.startsWith("/design-lab") },
     { to: "/cheatsheets", label: "Sheets", icon: "☰", active: path.startsWith("/cheatsheets") },
@@ -15,7 +16,7 @@ export function MobileTabBar() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden print:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden print:hidden"
     >
       {tabs.map((t) => (
         <NavLink

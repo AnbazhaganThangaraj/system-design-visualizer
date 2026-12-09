@@ -1,0 +1,79 @@
+import { Link } from "react-router-dom";
+import { patterns, upcoming } from "../../coding";
+import { useCodingStore } from "../../store/codingStore";
+import { DIFFICULTY_STYLE } from "./styles";
+
+export function CodingHome() {
+  const solved = useCodingStore((s) => s.solved);
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
+      <p className="font-mono text-xs uppercase tracking-wider text-accent">Coding interviews</p>
+      <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
+        Learn the patterns, not just the answers
+      </h1>
+      <p className="mt-3 max-w-2xl text-muted">
+        Problems grouped by the pattern that cracks them. Each one walks from brute force to the
+        optimal idea, animates the solution step by step, and lets you run your own JavaScript
+        against tests right here.
+      </p>
+
+      {patterns.map((p) => {
+        const done = p.problems.filter((x) => solved[x.id]).length;
+        return (
+          <section key={p.id} className="mt-10">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <Link to={`/coding/${p.id}`} className="text-xl font-semibold hover:text-accent">
+                {p.title} →
+              </Link>
+              <span className="font-mono text-xs text-muted">
+                {done}/{p.problems.length} solved
+              </span>
+            </div>
+            <p className="mt-1 max-w-3xl text-sm text-muted">{p.summary}</p>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {p.problems.map((x) => (
+                <Link
+                  key={x.id}
+                  to={`/coding/${p.id}/${x.id}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 py-3 transition hover:border-accent/60"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{x.title}</span>
+                    <span className="font-mono text-[11px] text-faint">
+                      LeetCode {x.leetcode.number}
+                    </span>
+                  </span>
+                  {solved[x.id] ? (
+                    <span className="font-mono text-xs text-emerald-600 dark:text-emerald-400">
+                      ✓
+                    </span>
+                  ) : (
+                    <span
+                      className={`rounded-full border px-2 py-0.5 font-mono text-[11px] ${DIFFICULTY_STYLE[x.difficulty]}`}
+                    >
+                      {x.difficulty}
+                    </span>
+                  )}
+                </Link>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+
+      <section className="mt-12">
+        <h2 className="font-mono text-sm font-semibold uppercase tracking-wider">Coming next</h2>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {upcoming.map((u) => (
+            <span
+              key={u}
+              className="rounded-full border border-dashed border-line px-3 py-1 text-sm text-faint"
+            >
+              {u}
+            </span>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

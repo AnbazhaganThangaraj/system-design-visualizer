@@ -42,6 +42,9 @@ export function TopNav() {
           >
             Learn
           </NavLink>
+          <NavLink to="/coding" className={linkClass}>
+            Coding
+          </NavLink>
           <NavLink to="/practice" className={linkClass}>
             Practice
           </NavLink>
