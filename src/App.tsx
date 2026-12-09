@@ -9,6 +9,7 @@ import { Home } from "./pages/Home";
 import { LessonPage } from "./pages/LessonPage";
 import { NotFound } from "./pages/NotFound";
 import { DesignLab } from "./pages/DesignLab";
+import { WorkHome, WorkItemPage } from "./pages/work/WorkPages";
 import { CodingHome } from "./pages/coding/CodingHome";
 import { PatternPage } from "./pages/coding/PatternPage";
 import { ProblemPage } from "./pages/coding/ProblemPage";
@@ -38,6 +39,8 @@ export default function App() {
           <Route path="/coding" element={<CodingHome />} />
           <Route path="/coding/:patternId" element={<PatternPage />} />
           <Route path="/coding/:patternId/:problemId" element={<ProblemPage />} />
+          <Route path="/work" element={<WorkHome />} />
+          <Route path="/work/:itemId" element={<WorkItemPage />} />
           <Route path="/practice" element={<PracticeHome />} />
           <Route path="/practice/quiz/:moduleId" element={<QuizPage />} />
           <Route path="/practice/:id" element={<ChallengePage />} />

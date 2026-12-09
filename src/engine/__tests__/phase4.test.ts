@@ -298,3 +298,68 @@ describe("API design: duplicates and response size", () => {
     expect(slow.metrics.p50).toBeGreaterThan(fast.metrics.p50 + 500);
   });
 });
+
+describe("content-based routing", () => {
+  const scenario = (down: boolean): Scenario => ({
+    id: "r",
+    title: "r",
+    summary: "",
+    controls: [],
+    steps: [],
+    nodes: [
+      { id: "a", type: "client", label: "a", pos: [0, 0], props: { rps: 10 } },
+      { id: "b", type: "client", label: "b", pos: [0, 100], props: { rps: 10 } },
+      {
+        id: "hub",
+        type: "loadBalancer",
+        label: "hub",
+        pos: [100, 50],
+        props: { healthChecks: true, routes: "a:r1,b:r2", fallbacks: "r1:r3" },
+      },
+      {
+        id: "r1",
+        type: "service",
+        label: "r1",
+        pos: [200, 0],
+        props: { capacity: 10, serviceMs: 50, down },
+      },
+      {
+        id: "r2",
+        type: "service",
+        label: "r2",
+        pos: [200, 100],
+        props: { capacity: 10, serviceMs: 50 },
+      },
+      {
+        id: "r3",
+        type: "service",
+        label: "r3",
+        pos: [200, 200],
+        props: { capacity: 10, serviceMs: 50 },
+      },
+    ],
+    edges: [
+      ["a", "hub"],
+      ["b", "hub"],
+      ["hub", "r1"],
+      ["hub", "r2"],
+      ["hub", "r3"],
+    ],
+  });
+  const run = (down: boolean) => {
+    const sim = new Simulation(scenario(down));
+    for (let t = 0; t < 8000; t += 16) sim.step(16);
+    return sim.snapshot();
+  };
+  it("sends each client to its route", () => {
+    const s = run(false);
+    expect(s.nodes.r1.arrivalRate).toBeGreaterThan(5);
+    expect(s.nodes.r2.arrivalRate).toBeGreaterThan(5);
+    expect(s.nodes.r3.arrivalRate).toBe(0);
+  });
+  it("fails over to the fallback when the route is down", () => {
+    const s = run(true);
+    expect(s.nodes.r3.arrivalRate).toBeGreaterThan(5);
+    expect(s.counters.rerouted ?? 0).toBeGreaterThan(0);
+  });
+});

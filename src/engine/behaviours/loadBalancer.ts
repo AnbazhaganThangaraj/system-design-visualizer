@@ -131,6 +131,32 @@ export const loadBalancer: Behaviour = {
       }
     }
 
+    // Content-based routing: `routes` maps a client to a target ("retail:rail1,intl:rail2"),
+    // and `fallbacks` names a second choice when that target is down ("rail1:rail3").
+    const routes = str(node.props, "routes", "");
+    if (routes) {
+      const table = (value: string) =>
+        Object.fromEntries(value.split(",").map((pair) => pair.split(":").map((x) => x.trim())));
+      const origin = packet.origin ?? packet.route[0];
+      const primaryTarget = table(routes)[origin];
+      if (primaryTarget) {
+        const usable = (id: string) => pool.some((n) => n.spec.id === id);
+        const backup = table(str(node.props, "fallbacks", ""))[primaryTarget];
+        const target = usable(primaryTarget)
+          ? primaryTarget
+          : backup && usable(backup)
+            ? backup
+            : undefined;
+        if (!target) {
+          bump(ctx, "noRoute");
+          ctx.fail(packet, node);
+          return { kind: "held" };
+        }
+        if (target !== primaryTarget) bump(ctx, "rerouted");
+        return { kind: "forward", to: target };
+      }
+    }
+
     if (KEYED.has(strategy) && packet.key !== undefined) {
       // Shards hold data, so a key maps over all shards (even dead ones); sticky sessions map over healthy servers.
       const layout = strategy === "sticky" ? pool : visible;

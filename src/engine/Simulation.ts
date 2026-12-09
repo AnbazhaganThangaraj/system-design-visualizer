@@ -71,7 +71,10 @@ export class Simulation {
       const dist = Math.hypot(b.spec.pos[0] - a.spec.pos[0], b.spec.pos[1] - a.spec.pos[1]);
       this.edgeMs.set(
         edgeKey(from, to),
-        Math.max(60, dist * (this.scenario.networkMsPerPx ?? MS_PER_PX)),
+        Math.max(
+          this.scenario.networkMinMs ?? 60,
+          dist * (this.scenario.networkMsPerPx ?? MS_PER_PX),
+        ),
       );
     }
     for (const n of this.nodes.values()) {

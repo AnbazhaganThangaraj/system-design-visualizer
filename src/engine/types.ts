@@ -71,6 +71,8 @@ export interface Scenario {
   edgeLabels?: { edge: EdgeSpec; pos: [number, number] }[];
   /** Network delay per pixel of edge length; lower = faster packets. Default 2. */
   networkMsPerPx?: number;
+  /** Smallest travel time for one hop, in ms (default 60). */
+  networkMinMs?: number;
 }
 
 export type PacketStatus = "request" | "response";

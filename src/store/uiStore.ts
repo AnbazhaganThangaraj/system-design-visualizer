@@ -9,7 +9,10 @@ interface UiState {
   sandboxOpen: boolean;
   searchOpen: boolean;
   lastLessonId?: string;
+  /** Show the private Work section (only offered when its content exists on this machine). */
+  workVisible: boolean;
   toggleTheme(): void;
+  setWorkVisible(visible: boolean): void;
   setSidebarOpen(open: boolean): void;
   setSandboxOpen(open: boolean): void;
   setSearchOpen(open: boolean): void;
@@ -23,6 +26,8 @@ export const useUiStore = create<UiState>()(
       sidebarOpen: false,
       sandboxOpen: true,
       searchOpen: false,
+      workVisible: false,
+      setWorkVisible: (workVisible) => set({ workVisible }),
       toggleTheme: () => set((s) => ({ theme: s.theme === "dark" ? "light" : "dark" })),
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
       setSandboxOpen: (sandboxOpen) => set({ sandboxOpen }),
@@ -35,6 +40,7 @@ export const useUiStore = create<UiState>()(
         theme: s.theme,
         sandboxOpen: s.sandboxOpen,
         lastLessonId: s.lastLessonId,
+        workVisible: s.workVisible,
       }),
     },
   ),

@@ -28,6 +28,16 @@ Each lesson page has a course sidebar with progress, a live metrics strip, the s
 
 So far: **Arrays & hashing** (Valid Anagram, Two Sum, Contains Duplicate, First Unique Character, Majority Element, Group Anagrams, Intersection of Two Arrays, Length of Last Word). Code lives in `src/coding/`; `coding.test.ts` checks every reference solution, example and walkthrough.
 
+## Private work section (local only)
+
+The app can show a private **Work** section built from your own project notes, with an on/off switch in the top bar. The content never enters this repo or any deployment:
+
+- It lives **outside** the repo, in `../private-notes/work/` (set `WORK_PROJECTS_DIR` to use another folder), with an `index.ts` exporting `work` (see `src/work/types.ts`). Imports there may only use `@app/...` and relative paths.
+- `npm run dev` includes it when the folder exists. `npm run build` never does, unless you set `WORK_PROJECTS=on` (never deploy that build). `WORK_PROJECTS=off` in `.env.local` hides it locally too.
+- On Vercel and in CI the folder doesn't exist, so the section, its route and the switch aren't built at all.
+- `npm run build` ends with `scripts/check-confidential.mjs`, which fails if the private marker string, or any term listed in the private folder's `forbidden-terms.txt`, appears in `dist/`.
+- `npm run typecheck:work` type-checks the private content; `src/work/work.test.ts` runs its simulations when present.
+
 ## Practice, Design Lab, Cheatsheets
 
 - **Practice** (`/practice`): 18 challenges, each a failing system built on a lesson's simulation, such as "a bot is eating the API" or "roll back, fast". You get only the relevant controls; every goal must hold for 10 seconds of simulated time to pass. Hints and a one-click solution are included. There's also a short multiple-choice quiz for each module, with explanations that link back to the lessons.

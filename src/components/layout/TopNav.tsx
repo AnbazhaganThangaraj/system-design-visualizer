@@ -1,6 +1,8 @@
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { lessons } from "../../course";
 import { useUiStore } from "../../store/uiStore";
+import { hasWork } from "../../work";
+import { WorkSwitch } from "./WorkSwitch";
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `whitespace-nowrap rounded-lg px-3 py-1.5 font-mono text-sm transition ${
@@ -16,6 +18,7 @@ export function TopNav() {
   const setSearchOpen = useUiStore((s) => s.setSearchOpen);
   const lastLessonId = useUiStore((s) => s.lastLessonId) ?? lessons[0].id;
   const inLearn = useLocation().pathname.startsWith("/learn");
+  const workVisible = useUiStore((s) => s.workVisible) && hasWork;
 
   return (
     <header className="sticky top-0 z-30 h-14 print:hidden border-b border-line bg-bg/85 backdrop-blur">
@@ -54,8 +57,14 @@ export function TopNav() {
           <NavLink to="/cheatsheets" className={linkClass}>
             Cheatsheets
           </NavLink>
+          {workVisible && (
+            <NavLink to="/work" className={linkClass}>
+              Work
+            </NavLink>
+          )}
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          <WorkSwitch />
           <button
             onClick={() => setSearchOpen(true)}
             className="flex items-center gap-3 rounded-lg border border-line px-3 py-1.5 font-mono text-xs text-faint hover:bg-panel-2 lg:min-w-[240px]"
