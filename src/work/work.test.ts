@@ -6,7 +6,8 @@ import { workContent } from ".";
 
 // Runs only where the private content exists (your machine). In CI and on Vercel it's absent.
 describe.skipIf(!workContent)("private work content", () => {
-  const work = workContent!;
+  // describe.skipIf still collects the body, so never dereference null here.
+  const work = workContent ?? { lessons: [], docs: [] };
 
   it("has unique ids that don't clash with the course", () => {
     const ids = [...work.lessons.map((l) => l.id), ...work.docs.map((d) => d.id)];
