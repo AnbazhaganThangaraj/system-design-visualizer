@@ -33,6 +33,7 @@ import { consensus } from "./06-architecture/consensus";
 import { auth } from "./07-security/auth";
 import { tls } from "./07-security/tls";
 import { ddos } from "./07-security/ddos";
+import { owasp } from "./07-security/owasp";
 import { deployments } from "./08-shipping/deployments";
 import { featureFlags } from "./08-shipping/featureFlags";
 import { urlShortener } from "./09-whole-systems/urlShortener";
@@ -107,7 +108,7 @@ export const modules: Module[] = [
     number: "07",
     title: "Security",
     color: "text-rose-400",
-    lessons: [auth, tls, ddos],
+    lessons: [auth, tls, ddos, owasp],
   },
   {
     id: "08-shipping",

@@ -353,6 +353,15 @@ export const cheatsheets: Cheatsheet[] = [
           "Every detector has false positives; measure how many real users you block.",
         ],
       },
+      {
+        title: "OWASP Top 10 (2025)",
+        points: [
+          "A01 Broken access control (incl. SSRF) · A02 Security misconfiguration · A03 Software supply chain failures · A04 Cryptographic failures · A05 Injection.",
+          "A06 Insecure design · A07 Authentication failures · A08 Software or data integrity failures · A09 Security logging and alerting failures · A10 Mishandling of exceptional conditions.",
+          "A WAF is a backstop for injection-style attacks; most of the list is fixed in code, config and the build pipeline.",
+          "Check authorization on every object server-side; parameterize queries; fail closed when a check errors.",
+        ],
+      },
     ],
     talkingPoints: [
       "Access tokens live 15 minutes; refresh tokens are stored server-side so we can revoke them.",

@@ -6,7 +6,7 @@ Frontend only. Everything runs in the browser, and it deploys free as a static s
 
 ## Course
 
-9 modules, **46 lessons:**
+9 modules, **47 lessons:**
 
 | Module                    | Built lessons                                                                                                                                                                                                         |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -16,7 +16,7 @@ Frontend only. Everything runs in the browser, and it deploys free as a static s
 | 04 Communication (5/5)    | Sync vs async · Message queues · Pub/sub & event streams · WebSockets & long polling · API design                                                                                                                     |
 | 05 Reliability (4/4)      | Redundancy & failover · Rate limiting · Timeouts, retries & circuit breakers · Observability                                                                                                                          |
 | 06 Architecture (4/4)     | Monolith vs microservices · API gateway & BFF · Event-driven & CQRS · Consensus & leader election (Raft)                                                                                                              |
-| 07 Security (3/3)         | Authentication & authorization · TLS & encryption · DDoS & abuse protection                                                                                                                                           |
+| 07 Security (4/4)         | Authentication & authorization · TLS & encryption · DDoS & abuse protection · OWASP Top 10 (2025)                                                                                                                     |
 | 08 Shipping (2/2)         | Deployments: rolling, blue-green, canary · Feature flags & rollback                                                                                                                                                   |
 | 09 Whole Systems (7/7)    | URL shortener · Chat app · News feed · Video streaming · Rate limiter · Notification system · Typeahead                                                                                                               |
 

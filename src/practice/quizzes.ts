@@ -422,6 +422,42 @@ export const quizzes: Quiz[] = [
         why: "Each device sends very little. Stopping it needs detection that looks beyond the address: fingerprints, behaviour, reputation and challenges.",
         lessonId: "ddos",
       },
+      {
+        q: "Which OWASP Top 10:2025 risk is ranked #1?",
+        options: [
+          "Injection",
+          "Broken access control",
+          "Cryptographic failures",
+          "Security misconfiguration",
+        ],
+        answer: 1,
+        why: "Broken access control has been #1 since 2021, and in 2025 it also absorbs SSRF. Users acting outside their permissions is the most common serious flaw.",
+        lessonId: "owasp-top-10",
+      },
+      {
+        q: "A logged-in user changes an order ID in the URL and sees another customer's order. What fixes it?",
+        options: [
+          "A stricter WAF rule",
+          "Switching to UUIDs",
+          "A server-side check that the order belongs to the caller",
+          "Rate limiting the endpoint",
+        ],
+        answer: 2,
+        why: "The request is valid HTTP from an authenticated user, so a WAF has nothing to match. Only an ownership check in your code stops it; UUIDs make guessing harder but aren't access control.",
+        lessonId: "owasp-top-10",
+      },
+      {
+        q: "Why is a WAF not enough to stop SQL injection?",
+        options: [
+          "WAFs can't read HTTP bodies",
+          "Attackers reshape payloads to slip past signatures; parameterized queries remove the flaw itself",
+          "SQL injection only happens over WebSockets",
+          "WAFs only block bots",
+        ],
+        answer: 1,
+        why: "A WAF matches patterns and can be bypassed with encodings. Parameterized queries keep input separate from SQL, so it can never run as code.",
+        lessonId: "owasp-top-10",
+      },
     ],
   },
   {

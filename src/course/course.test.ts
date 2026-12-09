@@ -4,7 +4,7 @@ import { Simulation } from "../engine/Simulation";
 
 it("has 9 modules and 45 lessons with unique ids", () => {
   expect(modules).toHaveLength(9);
-  expect(totalLessons).toBe(46);
+  expect(totalLessons).toBe(47);
   const ids = modules.flatMap((m) => m.lessons.map((l) => l.id));
   expect(new Set(ids).size).toBe(ids.length);
 });

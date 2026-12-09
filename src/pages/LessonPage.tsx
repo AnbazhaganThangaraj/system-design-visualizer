@@ -5,6 +5,7 @@ import { LearnLayout } from "../components/layout/LearnLayout";
 import { LessonHeader } from "../components/lesson/LessonHeader";
 import { MetricsStrip } from "../components/lesson/MetricsStrip";
 import { OsiJourney } from "../components/lesson/OsiJourney";
+import { OwaspTop10 } from "../components/lesson/OwaspTop10";
 import { Objectives } from "../components/lesson/Objectives";
 import { SandboxPanel } from "../components/lesson/SandboxPanel";
 import { StepTimeline } from "../components/lesson/StepTimeline";
@@ -63,6 +64,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
         </section>
         <StepTimeline lesson={lesson} />
         {lesson.explainer === "osi-journey" && <OsiJourney />}
+        {lesson.explainer === "owasp-top10" && <OwaspTop10 />}
       </div>
       <aside className="space-y-4 xl:sticky xl:top-[4.75rem] xl:row-span-2 xl:self-start">
         <TeachingPanel lesson={lesson} />

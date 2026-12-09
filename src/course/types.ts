@@ -38,7 +38,7 @@ export interface Lesson extends Scenario {
   metrics: LessonMetric[];
   steps: LessonStep[];
   /** Extra interactive panel shown under the step timeline. */
-  explainer?: "osi-journey";
+  explainer?: "osi-journey" | "owasp-top10";
 }
 
 export interface LessonStub {
