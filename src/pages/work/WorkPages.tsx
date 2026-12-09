@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { WorkflowDiagram } from "../../components/work/WorkflowDiagram";
 import { Link, NavLink, useParams } from "react-router-dom";
 import { LessonCanvas } from "../../components/canvas/LessonCanvas";
 import { LessonHeader } from "../../components/lesson/LessonHeader";
@@ -125,6 +126,8 @@ function Block({ block }: { block: DocBlock }) {
     <h2 className="mb-3 font-mono text-xs font-semibold uppercase tracking-wider">{block.title}</h2>
   );
   switch (block.kind) {
+    case "diagram":
+      return <WorkflowDiagram block={block} />;
     case "text":
       return <p className="leading-relaxed text-muted">{block.text}</p>;
     case "callout":

@@ -38,4 +38,15 @@ describe.skipIf(!workContent)("private work content", () => {
       expect(sim.snapshot().time).toBeGreaterThan(0);
     },
   );
+
+  it("diagram scenarios follow real nodes", () => {
+    for (const doc of work.docs)
+      for (const b of doc.blocks) {
+        if (b.kind !== "diagram") continue;
+        const ids = b.zones.flatMap((z) => z.nodes.map((n) => n.id));
+        expect(new Set(ids).size, doc.id).toBe(ids.length);
+        for (const s of b.scenarios ?? [])
+          for (const id of s.path) expect(ids.includes(id), `${doc.id}/${s.id}/${id}`).toBe(true);
+      }
+  });
 });
