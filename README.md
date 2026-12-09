@@ -6,11 +6,11 @@ Frontend only. Everything runs in the browser, and it deploys free as a static s
 
 ## Course
 
-9 modules, **45 lessons:**
+9 modules, **46 lessons:**
 
 | Module                    | Built lessons                                                                                                                                                                                                         |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 01 Foundations (3/3)      | Client–server & the request lifecycle · Latency vs throughput · Back-of-envelope estimates                                                                                                                            |
+| 01 Foundations (4/4)      | Client–server & the request lifecycle · A request's journey through the network (OSI layers) · Latency vs throughput · Back-of-envelope estimates                                                                     |
 | 02 Scaling (5/5)          | Single server & vertical scaling · Load balancing · Stateless services & sessions · Auto-scaling · CDN & the edge                                                                                                     |
 | 03 Data & Storage (12/12) | SQL vs NoSQL · Indexes · Caching · Cache invalidation & eviction · Replication · Read replicas & lag · CAP & consistency · Sharding · Consistent hashing · Transactions & isolation · Object storage · Search indexes |
 | 04 Communication (5/5)    | Sync vs async · Message queues · Pub/sub & event streams · WebSockets & long polling · API design                                                                                                                     |

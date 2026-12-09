@@ -73,7 +73,7 @@ export function WorkflowDiagram({ block }: { block: DiagramBlock }) {
               className={`rounded-full border px-3 py-1 text-xs transition ${
                 s.id === scenarioId
                   ? "border-accent bg-accent/15 text-accent"
-                  : "border-line text-muted hover:text-fg"
+                  : "border-line text-muted hover:text-ink"
               }`}
             >
               {s.label}
@@ -82,7 +82,7 @@ export function WorkflowDiagram({ block }: { block: DiagramBlock }) {
           <button
             type="button"
             onClick={() => play()}
-            className="ml-auto rounded-md border border-line px-3 py-1 font-mono text-xs text-muted hover:text-fg"
+            className="ml-auto rounded-md border border-line px-3 py-1 font-mono text-xs text-muted hover:text-ink"
           >
             {playing ? "Playing…" : step < 0 ? "▶ Play" : "↺ Replay"}
           </button>

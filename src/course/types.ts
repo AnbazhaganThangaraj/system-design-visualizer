@@ -37,6 +37,8 @@ export interface Lesson extends Scenario {
   /** 3–4 numbers for the strip above the canvas. The first one is the headline. */
   metrics: LessonMetric[];
   steps: LessonStep[];
+  /** Extra interactive panel shown under the step timeline. */
+  explainer?: "osi-journey";
 }
 
 export interface LessonStub {

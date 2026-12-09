@@ -1,5 +1,6 @@
 import { estimates } from "./01-foundations/estimates";
 import { latencyThroughput } from "./01-foundations/latencyThroughput";
+import { requestJourney } from "./01-foundations/requestJourney";
 import { requestLifecycle } from "./01-foundations/requestLifecycle";
 import { autoScaling } from "./02-scaling/autoScaling";
 import { stateless } from "./02-scaling/stateless";
@@ -51,7 +52,7 @@ export const modules: Module[] = [
     number: "01",
     title: "Foundations",
     color: "text-amber-400",
-    lessons: [requestLifecycle, latencyThroughput, estimates],
+    lessons: [requestLifecycle, requestJourney, latencyThroughput, estimates],
   },
   {
     id: "02-scaling",
