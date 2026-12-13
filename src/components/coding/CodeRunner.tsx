@@ -29,7 +29,12 @@ function runInWorker(problem: Problem, code: string): Promise<RunResult> {
       worker.terminate();
       resolve({ error: e.message || "The code crashed.", results: [], logs: [] });
     };
-    worker.postMessage({ code, entry: problem.entry, tests: problem.tests });
+    worker.postMessage({
+      code,
+      entry: problem.entry,
+      tests: problem.tests,
+      harness: problem.harness,
+    });
   });
 }
 

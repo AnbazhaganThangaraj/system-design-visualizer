@@ -1,7 +1,9 @@
 import { runTests } from "./runner";
 import type { TestCase } from "./types";
 
-self.onmessage = (e: MessageEvent<{ code: string; entry: string; tests: TestCase[] }>) => {
-  const { code, entry, tests } = e.data;
-  self.postMessage(runTests(code, entry, tests));
+self.onmessage = async (
+  e: MessageEvent<{ code: string; entry: string; tests: TestCase[]; harness?: string }>,
+) => {
+  const { code, entry, tests, harness } = e.data;
+  self.postMessage(await runTests(code, entry, tests, harness));
 };

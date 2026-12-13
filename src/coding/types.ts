@@ -62,8 +62,17 @@ export interface Problem {
   complexity: { time: string; space: string };
   /** Reference solution shown in the walkthrough; frames point at its lines. */
   solution: string;
-  /** Reference implementation, used for tests and to check the walkthrough. */
-  fn: (...args: never[]) => unknown;
+  /**
+   * Reference implementation, used for tests and to check the walkthrough. Problems with a
+   * `harness` leave it out: their shown solution is run through the harness instead.
+   */
+  fn?: (...args: never[]) => unknown;
+  /**
+   * Test driver (JavaScript source) defining `function __harness(impl, ...args)`, which uses the
+   * learner's implementation like an interviewer would and returns a plain value to compare.
+   * Gets a virtual clock: setTimeout & co. are fake, and __clock.advance(ms) moves time.
+   */
+  harness?: string;
   trace: (...args: never[]) => Frame[];
   tests: TestCase[];
   starter: string;

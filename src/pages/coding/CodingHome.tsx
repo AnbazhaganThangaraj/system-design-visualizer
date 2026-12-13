@@ -1,10 +1,13 @@
 import { Link } from "react-router-dom";
 import { patterns, upcoming } from "../../coding";
+import { outputQuestions } from "../../coding/output";
 import { useCodingStore } from "../../store/codingStore";
 import { DIFFICULTY_STYLE } from "./styles";
 
 export function CodingHome() {
   const solved = useCodingStore((s) => s.solved);
+  const picks = useCodingStore((s) => s.outputPicks);
+  const polyfills = patterns.find((p) => p.id === "js-polyfills");
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
       <p className="font-mono text-xs uppercase tracking-wider text-accent">Coding interviews</p>
@@ -16,6 +19,42 @@ export function CodingHome() {
         optimal idea, animates the solution step by step, and lets you run your own JavaScript
         against tests right here.
       </p>
+
+      {polyfills && (
+        <section className="mt-8 rounded-2xl border border-accent/40 bg-accent/5 p-4 sm:p-5">
+          <p className="font-mono text-xs uppercase tracking-wider text-accent">
+            JavaScript frontend round
+          </p>
+          <p className="mt-1 max-w-3xl text-sm text-muted">
+            Frontend interviews test the language itself: implement a utility, or predict what code
+            prints.
+          </p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <Link
+              to="/coding/js-polyfills"
+              className="rounded-xl border border-line bg-panel px-4 py-3 transition hover:border-accent/60"
+            >
+              <span className="block font-medium">Polyfills & utilities →</span>
+              <span className="text-xs text-muted">
+                debounce, throttle, Promise.all, bind, map, reduce, deep clone, memoize, curry,
+                event emitter · {polyfills.problems.filter((x) => solved[x.id]).length}/
+                {polyfills.problems.length} solved
+              </span>
+            </Link>
+            <Link
+              to="/coding/output"
+              className="rounded-xl border border-line bg-panel px-4 py-3 transition hover:border-accent/60"
+            >
+              <span className="block font-medium">Predict the output →</span>
+              <span className="text-xs text-muted">
+                closures, hoisting, this, event loop, promises, coercion ·{" "}
+                {outputQuestions.filter((q) => picks[q.id] !== undefined).length}/
+                {outputQuestions.length} answered
+              </span>
+            </Link>
+          </div>
+        </section>
+      )}
 
       {patterns.map((p) => {
         const done = p.problems.filter((x) => solved[x.id]).length;

@@ -56,10 +56,110 @@ const isPlainObject = (v: unknown): v is Record<string, unknown> =>
 const byJson = (p: unknown, q: unknown) => (JSON.stringify(p) < JSON.stringify(q) ? -1 : 1);
 
 /**
- * Compile the learner's code and run it against the tests. Runs inside a Web Worker in the app
- * (so an infinite loop can be stopped), and directly in unit tests.
+ * A virtual clock, injected as setTimeout / clearTimeout / setInterval / clearInterval /
+ * Date.now for problems with a test driver. Tests fast-forward it with __clock.advance(ms),
+ * so a debounce that "waits" 300 ms runs instantly and gives the same result every time.
  */
-export function runTests(code: string, entry: string, tests: TestCase[]): RunResult {
+const CLOCK_SRC = `
+const __clock = (() => {
+  let now = 0;
+  let seq = 0;
+  const timers = new Map();
+  const next = () => {
+    let best = null;
+    for (const t of timers.values()) if (!best || t.at < best.at || (t.at === best.at && t.id < best.id)) best = t;
+    return best;
+  };
+  return {
+    now: () => now,
+    setTimeout(fn, ms = 0, ...a) {
+      const id = ++seq;
+      timers.set(id, { id, at: now + Math.max(0, Number(ms) || 0), fn, a });
+      return id;
+    },
+    clearTimeout(id) { timers.delete(id); },
+    setInterval(fn, ms = 0, ...a) {
+      const id = ++seq;
+      const step = Math.max(1, Number(ms) || 0);
+      const t = { id, at: now + step, a, fn: (...x) => { t.at = now + step; timers.set(id, t); fn(...x); } };
+      timers.set(id, t);
+      return id;
+    },
+    advance(ms) {
+      const end = now + ms;
+      let n = 0;
+      for (;;) {
+        const t = next();
+        if (!t || t.at > end) break;
+        timers.delete(t.id);
+        now = t.at;
+        t.fn(...t.a);
+        if (++n > 100000) throw new Error("Too many timers fired. Is a timer rescheduling itself forever?");
+      }
+      now = end;
+    },
+  };
+})();
+const setTimeout = __clock.setTimeout;
+const clearTimeout = __clock.clearTimeout;
+const setInterval = __clock.setInterval;
+const clearInterval = __clock.clearTimeout;
+// Real Date (constructor, instanceof) with a virtual Date.now.
+const Date = new Proxy(globalThis.Date, {
+  get: (target, key) => (key === "now" ? __clock.now : Reflect.get(target, key)),
+});
+`;
+
+type Callable = (...a: unknown[]) => unknown;
+
+/** Compile learner code; returns the callable under test (or the harness wrapped around it). */
+function compile(
+  code: string,
+  entry: string,
+  harness: string | undefined,
+  console: { log: (...a: unknown[]) => void },
+): Callable | string {
+  let fn: unknown;
+  try {
+    const body = harness
+      ? `${CLOCK_SRC}\n${code}\n;${harness}\n;return typeof (${entry}) === "function" ? (...a) => __harness(${entry}, ...a) : undefined;`
+      : `${code}\n;return typeof ${entry} === "function" ? ${entry} : undefined;`;
+    fn = new Function("console", body)(console);
+  } catch (err) {
+    return (err as Error).message;
+  }
+  return typeof fn === "function" ? (fn as Callable) : `Couldn't find a function named ${entry}.`;
+}
+
+const ASYNC_LIMIT_MS = 1000;
+
+async function settle(v: unknown): Promise<unknown> {
+  if (!(v instanceof Promise)) return v;
+  let timer: ReturnType<typeof globalThis.setTimeout> | undefined;
+  const limit = new Promise((_, reject) => {
+    timer = globalThis.setTimeout(
+      () => reject(new Error("Timed out: a promise never settled.")),
+      ASYNC_LIMIT_MS,
+    );
+  });
+  try {
+    return await Promise.race([v, limit]);
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+}
+
+/**
+ * Compile the learner's code and run it against the tests. Runs inside a Web Worker in the app
+ * (so an infinite loop can be stopped), and directly in unit tests. A `harness` (test driver)
+ * drives the code like an interviewer would, with a virtual clock for timers.
+ */
+export async function runTests(
+  code: string,
+  entry: string,
+  tests: TestCase[],
+  harness?: string,
+): Promise<RunResult> {
   const logs: string[] = [];
   const fakeConsole = {
     log: (...a: unknown[]) => {
@@ -67,30 +167,38 @@ export function runTests(code: string, entry: string, tests: TestCase[]): RunRes
         logs.push(a.map((x) => (typeof x === "string" ? x : show(x))).join(" "));
     },
   };
-  let fn: unknown;
-  try {
-    fn = new Function(
-      "console",
-      `${code}\n;return typeof ${entry} === "function" ? ${entry} : undefined;`,
-    )(fakeConsole);
-  } catch (err) {
-    return { error: (err as Error).message, results: [], logs };
-  }
-  if (typeof fn !== "function")
-    return { error: `Couldn't find a function named ${entry}.`, results: [], logs };
-
-  const results = tests.map((t): TestResult => {
+  const results: TestResult[] = [];
+  for (const t of tests) {
+    // Fresh compile per test with a driver, so each test gets its own clock and state.
+    const fn = compile(code, entry, harness, fakeConsole);
+    if (typeof fn === "string") return { error: fn, results: [], logs };
     const start = performance.now();
     try {
-      const got = (fn as (...a: unknown[]) => unknown)(...structuredClone(t.args));
-      return {
+      const got = await settle(fn(...structuredClone(t.args)));
+      results.push({
         pass: equal(got, t.expected, t.unordered),
         got: show(got),
         ms: performance.now() - start,
-      };
+      });
     } catch (err) {
-      return { pass: false, error: String(err) };
+      results.push({ pass: false, error: String(err) });
     }
-  });
+  }
+  if (tests.length === 0) {
+    const fn = compile(code, entry, harness, fakeConsole);
+    if (typeof fn === "string") return { error: fn, results: [], logs };
+  }
   return { results, logs };
+}
+
+/** Run one call through code (and its driver), returning the value. Used to check examples. */
+export async function runOnce(
+  code: string,
+  entry: string,
+  args: unknown[],
+  harness?: string,
+): Promise<unknown> {
+  const fn = compile(code, entry, harness, { log: () => undefined });
+  if (typeof fn === "string") throw new Error(fn);
+  return settle(fn(...structuredClone(args)));
 }
