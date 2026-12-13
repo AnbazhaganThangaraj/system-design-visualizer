@@ -1,13 +1,13 @@
 import { basics } from "./problems/basics";
 import { hashing } from "./problems/hashing";
+import { slidingWindow } from "./problems/slidingWindow";
 import { twoPointers } from "./problems/twoPointers";
 import type { Pattern, Problem } from "./types";
 
-export const patterns: Pattern[] = [basics, hashing, twoPointers];
+export const patterns: Pattern[] = [basics, hashing, twoPointers, slidingWindow];
 
 /** Patterns planned for later, shown on the Coding page. */
 export const upcoming = [
-  "Sliding window",
   "Stack & monotonic stack",
   "Binary search",
   "Linked lists",
