@@ -6,7 +6,7 @@ import type { Problem } from "./types";
 /** The reference answer for some args: the TS reference, or the shown solution run through its driver. */
 const reference = (p: Problem, args: unknown[]) =>
   p.harness
-    ? runOnce(p.solution, p.entry, args, p.harness)
+    ? runOnce(p.solution, p.entry, args, p.harness, { react: p.react })
     : Promise.resolve(p.fn!(...(structuredClone(args) as never[])));
 
 const asResult = (v: unknown) => (typeof v === "object" && v !== null ? show(v) : String(v));
@@ -25,7 +25,7 @@ describe.each(allProblems.map((p) => [p.id, p] as const))("%s", (_id, p) => {
   });
 
   it("the solution code shown passes its tests when run like the learner's code", async () => {
-    const run = await runTests(p.solution, p.entry, p.tests, p.harness);
+    const run = await runTests(p.solution, p.entry, p.tests, p.harness, { react: p.react });
     expect(run.error).toBeUndefined();
     expect(
       run.results.every((r) => r.pass),
@@ -35,7 +35,7 @@ describe.each(allProblems.map((p) => [p.id, p] as const))("%s", (_id, p) => {
 
   it("the starter code is wrong (so tests mean something)", async () => {
     if (p.tests.length === 0) return;
-    const run = await runTests(p.starter, p.entry, p.tests, p.harness);
+    const run = await runTests(p.starter, p.entry, p.tests, p.harness, { react: p.react });
     expect(run.error !== undefined || run.results.some((r) => !r.pass)).toBe(true);
   });
 
@@ -67,7 +67,7 @@ describe.each(allProblems.map((p) => [p.id, p] as const))("%s", (_id, p) => {
 
   it("the learner's own solution runs, and its verdict matches the tests", async () => {
     if (!p.yours) return;
-    const run = await runTests(p.yours.code, p.entry, p.tests, p.harness);
+    const run = await runTests(p.yours.code, p.entry, p.tests, p.harness, { react: p.react });
     expect(run.error).toBeUndefined();
     const allPass = run.results.every((r) => r.pass);
     expect(allPass).toBe(p.yours.verdict !== "bug");

@@ -39,7 +39,9 @@ function Question({ q, n }: { q: OutputQuestion; n: number }) {
           </span>
         )}
       </div>
-      <p className="mt-1 text-sm text-muted">What does this print?</p>
+      <p className="mt-1 text-sm text-muted">
+        {q.react ? `${q.react.scenario} What gets logged?` : "What does this print?"}
+      </p>
       <CodeBlock code={q.code} className="mt-3" />
 
       <div
@@ -135,9 +137,10 @@ export function OutputPage() {
       </p>
       <h1 className="mt-2 text-3xl font-bold tracking-tight">Predict the output</h1>
       <p className="mt-2 text-muted">
-        The JavaScript questions frontend interviews love: closures, hoisting, this, the event loop,
-        promises and type coercion. Pick what the code prints, then read why. Every answer here was
-        checked by running the code.
+        The questions frontend interviews love: closures, hoisting, this, the event loop, promises,
+        type coercion, and React's render and effect order. Pick what the code prints, then read why.
+        Every answer here was checked by running the code (the React ones on real React 19, without
+        StrictMode).
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-3 font-mono text-sm">
         <span>

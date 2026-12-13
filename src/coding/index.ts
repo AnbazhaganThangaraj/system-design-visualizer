@@ -1,11 +1,12 @@
 import { basics } from "./problems/basics";
 import { hashing } from "./problems/hashing";
 import { jsPolyfills } from "./problems/jsPolyfills";
+import { reactHooks } from "./problems/reactHooks";
 import { slidingWindow } from "./problems/slidingWindow";
 import { twoPointers } from "./problems/twoPointers";
 import type { Pattern, Problem } from "./types";
 
-export const patterns: Pattern[] = [basics, jsPolyfills, hashing, twoPointers, slidingWindow];
+export const patterns: Pattern[] = [basics, jsPolyfills, reactHooks, hashing, twoPointers, slidingWindow];
 
 /** Patterns planned for later, shown on the Coding page. */
 export const upcoming = [

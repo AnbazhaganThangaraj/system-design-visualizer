@@ -78,6 +78,7 @@ const __clock = (() => {
       return id;
     },
     clearTimeout(id) { timers.delete(id); },
+    nextAt() { const t = next(); return t ? t.at : Infinity; },
     setInterval(fn, ms = 0, ...a) {
       const id = ++seq;
       const step = Math.max(1, Number(ms) || 0);
@@ -110,6 +111,183 @@ const Date = new Proxy(globalThis.Date, {
 });
 `;
 
+/**
+ * A small React hooks runtime for custom-hook problems (the worker has no DOM to render real
+ * React into). Same rules as React for what these problems use: state updates are batched inside
+ * act() and applied with a re-render afterwards, effects run after render with cleanups first,
+ * deps are compared with Object.is, and setting the same state skips the re-render.
+ * Tests run every hook problem on this runtime and on real React and require the same results.
+ */
+const HOOKS_SRC = `
+function __miniReact() {
+  let current = null;
+  let acting = 0;
+  const instances = new Set();
+  const sameDeps = (a, b) => !!a && !!b && a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
+  const slot = () => {
+    if (!current) throw new Error("Hooks can only be called inside a component or a custom hook.");
+    return [current, current.i++];
+  };
+  const flushAll = () => {
+    let guard = 0;
+    for (;;) {
+      const dirty = [...instances].filter((x) => x.dirty && x.mounted);
+      if (dirty.length === 0) return;
+      for (const inst of dirty) inst.render();
+      if (++guard > 50) throw new Error("Too many re-renders: an effect keeps setting state.");
+    }
+  };
+  const React = {
+    useState(initial) {
+      const [inst, i] = slot();
+      if (!(i in inst.slots)) {
+        const s = { value: typeof initial === "function" ? initial() : initial };
+        s.set = (next) => {
+          const v = typeof next === "function" ? next(s.value) : next;
+          if (Object.is(v, s.value)) return;
+          s.value = v;
+          inst.dirty = true;
+          if (acting === 0) flushAll();
+        };
+        inst.slots[i] = s;
+      }
+      return [inst.slots[i].value, inst.slots[i].set];
+    },
+    useReducer(reducer, initialArg, init) {
+      const [state, setState] = React.useState(() => (init ? init(initialArg) : initialArg));
+      const [inst, i] = slot();
+      inst.slots[i] ??= { dispatch: (action) => setState((s) => reducer(s, action)) };
+      return [state, inst.slots[i].dispatch];
+    },
+    useRef(initial) {
+      const [inst, i] = slot();
+      if (!(i in inst.slots)) inst.slots[i] = { current: initial };
+      return inst.slots[i];
+    },
+    useMemo(fn, deps) {
+      const [inst, i] = slot();
+      const s = inst.slots[i];
+      if (s && sameDeps(s.deps, deps)) return s.value;
+      inst.slots[i] = { value: fn(), deps };
+      return inst.slots[i].value;
+    },
+    useCallback(fn, deps) {
+      return React.useMemo(() => fn, deps);
+    },
+    useEffect(fn, deps) {
+      const [inst, i] = slot();
+      const s = (inst.slots[i] ??= { effect: true });
+      if (s.ran && deps && sameDeps(s.deps, deps)) return;
+      inst.pending.push({ s, fn, deps });
+    },
+  };
+  React.useLayoutEffect = React.useEffect;
+  function renderHook(hook, initialProps) {
+    const result = { current: undefined };
+    const inst = { slots: {}, pending: [], props: initialProps, dirty: false, mounted: true, i: 0 };
+    inst.render = () => {
+      inst.i = 0;
+      inst.pending = [];
+      inst.dirty = false;
+      current = inst;
+      try {
+        result.current = hook(inst.props);
+      } finally {
+        current = null;
+      }
+      const effects = inst.pending;
+      inst.pending = [];
+      acting++;
+      try {
+        for (const e of effects) if (e.s.cleanup) { const c = e.s.cleanup; e.s.cleanup = undefined; c(); }
+        for (const e of effects) {
+          e.s.deps = e.deps;
+          e.s.ran = true;
+          const c = e.fn();
+          e.s.cleanup = typeof c === "function" ? c : undefined;
+        }
+      } finally {
+        acting--;
+      }
+    };
+    instances.add(inst);
+    act(() => inst.render());
+    return {
+      result,
+      rerender(props) {
+        act(() => {
+          inst.props = props;
+          inst.render();
+        });
+      },
+      unmount() {
+        act(() => {
+          inst.mounted = false;
+          for (const s of Object.values(inst.slots)) if (s && s.cleanup) { const c = s.cleanup; s.cleanup = undefined; c(); }
+          instances.delete(inst);
+        });
+      },
+    };
+  }
+  function act(fn) {
+    acting++;
+    let r;
+    try {
+      r = fn();
+    } catch (e) {
+      acting--;
+      throw e;
+    }
+    if (r && typeof r.then === "function") {
+      return (async () => {
+        try {
+          await r;
+          for (let k = 0; k < 20; k++) await null;
+        } finally {
+          acting--;
+        }
+        flushAll();
+      })();
+    }
+    acting--;
+    if (acting === 0) flushAll();
+  }
+  return { React, renderHook, act };
+}
+function __fakeStorage() {
+  const m = new Map();
+  return {
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => void m.set(k, String(v)),
+    removeItem: (k) => void m.delete(k),
+    clear: () => m.clear(),
+  };
+}
+const { React, renderHook, act } = __env && __env.React ? __env : __miniReact();
+const { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect, useReducer } = React;
+const localStorage = __fakeStorage();
+/** Advance the clock timer by timer, each in its own act(), like separate browser tasks. */
+async function wait(ms) {
+  const end = __clock.now() + ms;
+  while (__clock.nextAt() <= end) {
+    const at = __clock.nextAt();
+    await act(async () => __clock.advance(at - __clock.now()));
+  }
+  await act(async () => __clock.advance(end - __clock.now()));
+}
+`;
+
+/** Let learners keep the usual `import { useState } from "react"` line. */
+const stripReactImports = (code: string) =>
+  code.replace(/^\s*import\s[^;\n]*?from\s+["']react["'];?\s*$/gm, "");
+
+export interface RunOptions {
+  /** Custom-hook problem: provides React hooks, renderHook, act, wait and localStorage. */
+  react?: boolean;
+  /** Tests only: real React's { React, renderHook, act } instead of the mini runtime. */
+  env?: unknown;
+}
+
 type Callable = (...a: unknown[]) => unknown;
 
 /** Compile learner code; returns the callable under test (or the harness wrapped around it). */
@@ -118,13 +296,16 @@ function compile(
   entry: string,
   harness: string | undefined,
   console: { log: (...a: unknown[]) => void },
+  opts: RunOptions = {},
 ): Callable | string {
   let fn: unknown;
   try {
+    const src = opts.react ? stripReactImports(code) : code;
+    const env = opts.react ? HOOKS_SRC : "";
     const body = harness
-      ? `${CLOCK_SRC}\n${code}\n;${harness}\n;return typeof (${entry}) === "function" ? (...a) => __harness(${entry}, ...a) : undefined;`
-      : `${code}\n;return typeof ${entry} === "function" ? ${entry} : undefined;`;
-    fn = new Function("console", body)(console);
+      ? `${CLOCK_SRC}\n${env}\n${src}\n;${harness}\n;return typeof (${entry}) === "function" ? (...a) => __harness(${entry}, ...a) : undefined;`
+      : `${src}\n;return typeof ${entry} === "function" ? ${entry} : undefined;`;
+    fn = new Function("console", "__env", body)(console, opts.env);
   } catch (err) {
     return (err as Error).message;
   }
@@ -159,6 +340,7 @@ export async function runTests(
   entry: string,
   tests: TestCase[],
   harness?: string,
+  opts: RunOptions = {},
 ): Promise<RunResult> {
   const logs: string[] = [];
   const fakeConsole = {
@@ -170,7 +352,7 @@ export async function runTests(
   const results: TestResult[] = [];
   for (const t of tests) {
     // Fresh compile per test with a driver, so each test gets its own clock and state.
-    const fn = compile(code, entry, harness, fakeConsole);
+    const fn = compile(code, entry, harness, fakeConsole, opts);
     if (typeof fn === "string") return { error: fn, results: [], logs };
     const start = performance.now();
     try {
@@ -185,7 +367,7 @@ export async function runTests(
     }
   }
   if (tests.length === 0) {
-    const fn = compile(code, entry, harness, fakeConsole);
+    const fn = compile(code, entry, harness, fakeConsole, opts);
     if (typeof fn === "string") return { error: fn, results: [], logs };
   }
   return { results, logs };
@@ -197,8 +379,9 @@ export async function runOnce(
   entry: string,
   args: unknown[],
   harness?: string,
+  opts: RunOptions = {},
 ): Promise<unknown> {
-  const fn = compile(code, entry, harness, { log: () => undefined });
+  const fn = compile(code, entry, harness, { log: () => undefined }, opts);
   if (typeof fn === "string") throw new Error(fn);
   return settle(fn(...structuredClone(args)));
 }

@@ -1,3 +1,5 @@
+import { reactOutputQuestions } from "./reactOutput";
+
 /** "What does this print?" questions from JavaScript interviews. Every answer is verified by running the code. */
 
 export type OutputTopic =
@@ -7,7 +9,8 @@ export type OutputTopic =
   | "Event loop"
   | "Promises"
   | "Objects & references"
-  | "Types & coercion";
+  | "Types & coercion"
+  | "React rendering";
 
 export interface OutputQuestion {
   id: string;
@@ -23,6 +26,8 @@ export interface OutputQuestion {
   steps?: string[];
   /** The fix or the follow-up an interviewer usually asks. */
   followUp?: string;
+  /** React question: the code defines App; it's mounted, then these actions happen. */
+  react?: { actions: ("click" | "unmount")[]; scenario: string };
 }
 
 export const outputTopics: OutputTopic[] = [
@@ -33,9 +38,10 @@ export const outputTopics: OutputTopic[] = [
   "Promises",
   "Objects & references",
   "Types & coercion",
+  "React rendering",
 ];
 
-export const outputQuestions: OutputQuestion[] = [
+const jsQuestions: OutputQuestion[] = [
   {
     id: "var-in-loop",
     title: "var in a loop with setTimeout",
@@ -332,5 +338,7 @@ console.log("5" == 5, "5" === 5);`,
       "Use === everywhere; the one common exception is x == null to check for both null and undefined.",
   },
 ];
+
+export const outputQuestions: OutputQuestion[] = [...jsQuestions, ...reactOutputQuestions];
 
 export const getOutputQuestion = (id: string) => outputQuestions.find((q) => q.id === id);

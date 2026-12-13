@@ -73,6 +73,11 @@ export interface Problem {
    * Gets a virtual clock: setTimeout & co. are fake, and __clock.advance(ms) moves time.
    */
   harness?: string;
+  /**
+   * Custom-hook problem: React's hooks, renderHook, act, wait(ms) and a fake localStorage are
+   * in scope (a small hooks runtime in the app; tests also check it against real React).
+   */
+  react?: boolean;
   trace: (...args: never[]) => Frame[];
   tests: TestCase[];
   starter: string;

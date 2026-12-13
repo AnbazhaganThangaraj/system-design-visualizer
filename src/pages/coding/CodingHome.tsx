@@ -8,6 +8,7 @@ export function CodingHome() {
   const solved = useCodingStore((s) => s.solved);
   const picks = useCodingStore((s) => s.outputPicks);
   const polyfills = patterns.find((p) => p.id === "js-polyfills");
+  const hooks = patterns.find((p) => p.id === "react-hooks");
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
       <p className="font-mono text-xs uppercase tracking-wider text-accent">Coding interviews</p>
@@ -23,13 +24,13 @@ export function CodingHome() {
       {polyfills && (
         <section className="mt-8 rounded-2xl border border-accent/40 bg-accent/5 p-4 sm:p-5">
           <p className="font-mono text-xs uppercase tracking-wider text-accent">
-            JavaScript frontend round
+            JavaScript & React frontend round
           </p>
           <p className="mt-1 max-w-3xl text-sm text-muted">
-            Frontend interviews test the language itself: implement a utility, or predict what code
-            prints.
+            Frontend interviews test the language and the framework: implement a utility, write a
+            custom hook, or predict what code prints and what React renders.
           </p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
             <Link
               to="/coding/js-polyfills"
               className="rounded-xl border border-line bg-panel px-4 py-3 transition hover:border-accent/60"
@@ -41,13 +42,25 @@ export function CodingHome() {
                 {polyfills.problems.length} solved
               </span>
             </Link>
+            {hooks && (
+              <Link
+                to="/coding/react-hooks"
+                className="rounded-xl border border-line bg-panel px-4 py-3 transition hover:border-accent/60"
+              >
+                <span className="block font-medium">React custom hooks →</span>
+                <span className="text-xs text-muted">
+                  usePrevious, useDebounce, useInterval, useLocalStorage, useFetch ·{" "}
+                  {hooks.problems.filter((x) => solved[x.id]).length}/{hooks.problems.length} solved
+                </span>
+              </Link>
+            )}
             <Link
               to="/coding/output"
               className="rounded-xl border border-line bg-panel px-4 py-3 transition hover:border-accent/60"
             >
               <span className="block font-medium">Predict the output →</span>
               <span className="text-xs text-muted">
-                closures, hoisting, this, event loop, promises, coercion ·{" "}
+                closures, this, event loop, promises, coercion, React renders ·{" "}
                 {outputQuestions.filter((q) => picks[q.id] !== undefined).length}/
                 {outputQuestions.length} answered
               </span>

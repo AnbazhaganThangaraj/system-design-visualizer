@@ -34,6 +34,7 @@ function runInWorker(problem: Problem, code: string): Promise<RunResult> {
       entry: problem.entry,
       tests: problem.tests,
       harness: problem.harness,
+      react: problem.react,
     });
   });
 }
