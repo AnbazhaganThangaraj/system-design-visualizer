@@ -28,6 +28,15 @@ Each lesson page has a course sidebar with progress, a live metrics strip, the s
 
 So far: **Arrays & hashing** (Valid Anagram, Two Sum, Contains Duplicate, First Unique Character, Majority Element, Group Anagrams, Intersection of Two Arrays, Length of Last Word). Code lives in `src/coding/`; `coding.test.ts` checks every reference solution, example and walkthrough.
 
+## Databases (PostgreSQL + MongoDB)
+
+`/databases` teaches queries in both databases on one online-shop dataset (users, products, orders with items, reviews, employees, logins), loaded into each:
+
+- **PostgreSQL** is real PostgreSQL compiled to WebAssembly ([PGlite](https://pglite.dev)), loaded only on the first SQL run. Every run is wrapped in a transaction that's rolled back, so writes never change the data.
+- **MongoDB** queries use mongosh syntax (`db.orders.find(…)`, `aggregate([…])`) on an in-memory engine ([mingo](https://github.com/kofrasa/mingo)) in a Web Worker. Aggregations can be stepped through stage by stage. Indexes and `explain()` are taught, not executed.
+
+Sections: **MongoDB basics** (4 lessons for MongoDB from zero), **Practice** (24 questions in 5 levels: basics, aggregates, joins, subqueries/CTEs, window functions; each answered in both databases with explanations; your result is checked against the reference), **Interview FAQ** (36 questions with an answer to say out loud, runnable examples and the likely follow-up) and a **Playground**. Code lives in `src/databases/`; `databases.test.ts` proves every SQL and MongoDB answer returns the same rows and every FAQ and dictionary example runs.
+
 ## Private work section (local only)
 
 The app can show a private **Work** section built from your own project notes, with an on/off switch in the top bar. The content never enters this repo or any deployment:
@@ -112,4 +121,4 @@ mkdir -p .github/workflows && mv ci/ci.yml .github/workflows/ci.yml && rmdir ci
 
 ## Tech
 
-Vite · React 19 · TypeScript · Framer Motion · Zustand · Tailwind CSS v4 · React Router · Vitest
+Vite · React 19 · TypeScript · Framer Motion · Zustand · Tailwind CSS v4 · React Router · Vitest · PGlite · mingo

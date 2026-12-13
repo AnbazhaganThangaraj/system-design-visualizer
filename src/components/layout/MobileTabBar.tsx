@@ -11,6 +11,7 @@ export function MobileTabBar() {
   const tabs = [
     { to: `/learn/${lastLessonId}`, label: "Learn", icon: "◧", active: path.startsWith("/learn") },
     { to: "/coding", label: "Coding", icon: "{}", active: path.startsWith("/coding") },
+    { to: "/databases", label: "DB", icon: "⛁", active: path.startsWith("/databases") },
     { to: "/practice", label: "Practice", icon: "◎", active: path.startsWith("/practice") },
     { to: "/design-lab", label: "Lab", icon: "⬡", active: path.startsWith("/design-lab") },
     { to: "/cheatsheets", label: "Sheets", icon: "☰", active: path.startsWith("/cheatsheets") },

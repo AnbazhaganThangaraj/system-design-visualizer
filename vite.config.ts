@@ -43,12 +43,17 @@ function workProjects(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), workProjects()],
+  // PGlite ships its own WASM and data files; pre-bundling would break their paths.
+  optimizeDeps: { exclude: ["@electric-sql/pglite"] },
+  worker: { format: "es" },
   build: {
     rollupOptions: {
       output: {
         // Keep libraries in their own long-cached files, separate from app code.
         manualChunks(id: string) {
           if (!id.includes("node_modules")) return undefined;
+          // Postgres (WASM) loads only when the Databases tab first runs SQL.
+          if (id.includes("@electric-sql/pglite")) return undefined;
           return id.includes("motion") ? "motion" : "vendor";
         },
       },

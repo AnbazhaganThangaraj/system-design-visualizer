@@ -11,6 +11,11 @@ import { NotFound } from "./pages/NotFound";
 import { DesignLab } from "./pages/DesignLab";
 import { WorkHome, WorkItemPage } from "./pages/work/WorkPages";
 import { CodingHome } from "./pages/coding/CodingHome";
+import { ConceptPage } from "./pages/databases/ConceptPage";
+import { DatabasesHome } from "./pages/databases/DatabasesHome";
+import { DbProblemPage } from "./pages/databases/DbProblemPage";
+import { FaqPage } from "./pages/databases/FaqPage";
+import { PlaygroundPage } from "./pages/databases/PlaygroundPage";
 import { PatternPage } from "./pages/coding/PatternPage";
 import { ProblemPage } from "./pages/coding/ProblemPage";
 import { CheatsheetPage } from "./pages/cheatsheets/CheatsheetPage";
@@ -39,6 +44,11 @@ export default function App() {
           <Route path="/coding" element={<CodingHome />} />
           <Route path="/coding/:patternId" element={<PatternPage />} />
           <Route path="/coding/:patternId/:problemId" element={<ProblemPage />} />
+          <Route path="/databases" element={<DatabasesHome />} />
+          <Route path="/databases/learn/:conceptId" element={<ConceptPage />} />
+          <Route path="/databases/practice/:problemId" element={<DbProblemPage />} />
+          <Route path="/databases/faq" element={<FaqPage />} />
+          <Route path="/databases/playground" element={<PlaygroundPage />} />
           <Route path="/work" element={<WorkHome />} />
           <Route path="/work/:itemId" element={<WorkItemPage />} />
           <Route path="/practice" element={<PracticeHome />} />
