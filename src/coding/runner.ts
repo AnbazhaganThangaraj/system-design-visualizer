@@ -105,6 +105,16 @@ const setTimeout = __clock.setTimeout;
 const clearTimeout = __clock.clearTimeout;
 const setInterval = __clock.setInterval;
 const clearInterval = __clock.clearTimeout;
+/** Fire timers one at a time, letting promise callbacks run in between (like real tasks). */
+async function __runTimers(max = 10000) {
+  for (let n = 0; n < max; n++) {
+    for (let k = 0; k < 50; k++) await null;
+    const at = __clock.nextAt();
+    if (at === Infinity) return;
+    __clock.advance(at - __clock.now());
+  }
+  throw new Error("Timers kept being scheduled. Is something retrying forever?");
+}
 // Real Date (constructor, instanceof) with a virtual Date.now.
 const Date = new Proxy(globalThis.Date, {
   get: (target, key) => (key === "now" ? __clock.now : Reflect.get(target, key)),

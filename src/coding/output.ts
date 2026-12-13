@@ -10,6 +10,8 @@ export type OutputTopic =
   | "Promises"
   | "Objects & references"
   | "Types & coercion"
+  | "Classes & prototypes"
+  | "Getters & generators"
   | "React rendering";
 
 export interface OutputQuestion {
@@ -38,6 +40,8 @@ export const outputTopics: OutputTopic[] = [
   "Promises",
   "Objects & references",
   "Types & coercion",
+  "Classes & prototypes",
+  "Getters & generators",
   "React rendering",
 ];
 
@@ -336,6 +340,245 @@ console.log("5" == 5, "5" === 5);`,
       "== converts types before comparing; === doesn't. null == undefined is a special case (true). [] == false: false becomes 0, [] becomes '' and then 0, so true. [0] becomes '0', then 0: true. '5' == 5 converts the string: true. Every === here compares different types: false.",
     followUp:
       "Use === everywhere; the one common exception is x == null to check for both null and undefined.",
+  },
+  {
+    id: "class-hoisting",
+    title: "Classes aren't hoisted like functions",
+    topic: "Classes & prototypes",
+    code: `try {
+  const p = new Point();
+} catch (e) {
+  console.log(e.constructor.name);
+}
+class Point {}
+console.log(typeof Point);`,
+    output: ["ReferenceError", "function"],
+    options: ["undefined\nfunction", "ReferenceError\nfunction", "TypeError\nobject", "ReferenceError\nclass"],
+    explain:
+      "Class declarations are hoisted but, like let and const, stay in the temporal dead zone until the line that defines them runs. Using Point before that throws a ReferenceError. Under the hood a class is a function, so typeof gives 'function'.",
+    followUp: "Function declarations are fully hoisted, so the same code with function Point() {} would work.",
+  },
+  {
+    id: "class-arrow-vs-method",
+    title: "Methods vs arrow-function fields",
+    topic: "Classes & prototypes",
+    code: `class Counter {
+  count = 0;
+  inc() {
+    return ++this.count;
+  }
+  incArrow = () => ++this.count;
+}
+const c = new Counter();
+const { inc, incArrow } = c;
+console.log(incArrow());
+try {
+  inc();
+} catch (e) {
+  console.log(e.constructor.name);
+}
+console.log(c.inc());`,
+    output: ["1", "TypeError", "2"],
+    options: ["1\nTypeError\n2", "1\n2\n3", "TypeError\nTypeError\n1", "1\nundefined\n2"],
+    explain:
+      "incArrow is a class field holding an arrow function, created per instance; the arrow captures this from the constructor, so it still works when pulled off the object. inc is a normal method: called bare, this is undefined (class bodies are strict mode), so this.count throws a TypeError. c.inc() has the right this and gives 2.",
+    followUp: "This is why React class components bound handlers in the constructor or used arrow-function fields.",
+  },
+  {
+    id: "class-prototype-sharing",
+    title: "Methods live on the prototype",
+    topic: "Classes & prototypes",
+    code: `class Dog {
+  bark() {
+    return "woof";
+  }
+  wag = () => "wag";
+}
+const a = new Dog();
+const b = new Dog();
+console.log(a.bark === b.bark);
+console.log(a.wag === b.wag);
+console.log(Object.keys(a));`,
+    output: ["true", "false", "[\"wag\"]"],
+    options: ["true\nfalse\n[\"wag\"]", "false\nfalse\n[\"bark\", \"wag\"]", "true\ntrue\n[]", "true\nfalse\n[\"bark\", \"wag\"]"],
+    explain:
+      "Methods are defined once on Dog.prototype and shared by every instance, so a.bark === b.bark. Class fields like wag are created per instance in the constructor: each Dog gets its own function, and it shows up as an own key.",
+    followUp: "Trade-off: arrow fields keep this bound but cost one function per instance and can't be overridden via super.",
+  },
+  {
+    id: "class-super-order",
+    title: "Constructor order with extends",
+    topic: "Classes & prototypes",
+    code: `class Animal {
+  constructor() {
+    console.log("Animal", this.sound());
+  }
+  sound() {
+    return "...";
+  }
+}
+class Cat extends Animal {
+  name = "Tom";
+  constructor() {
+    super();
+    console.log("Cat", this.name);
+  }
+  sound() {
+    return "meow " + this.name;
+  }
+}
+new Cat();`,
+    output: ["Animal meow undefined", "Cat Tom"],
+    options: ["Animal ...\nCat Tom", "Animal meow Tom\nCat Tom", "Animal meow undefined\nCat Tom", "Cat Tom\nAnimal meow Tom"],
+    explain:
+      "super() runs Animal's constructor first. this is already a Cat, so this.sound() calls Cat's override. But a subclass's fields are initialised only after super() returns, so name is still undefined at that point. Then Cat's constructor continues and sees name = 'Tom'.",
+    followUp: "Calling overridable methods from a base constructor is a known trap in every class-based language.",
+  },
+  {
+    id: "class-static",
+    title: "static members",
+    topic: "Classes & prototypes",
+    code: `class User {
+  static count = 0;
+  constructor() {
+    User.count++;
+  }
+  static create() {
+    return new this();
+  }
+}
+const u = User.create();
+new User();
+console.log(User.count);
+console.log(u.count);
+console.log(typeof u.create);`,
+    output: ["2", "undefined", "undefined"],
+    options: ["2\nundefined\nundefined", "2\n2\nfunction", "1\nundefined\nfunction", "2\n0\nundefined"],
+    explain:
+      "static members belong to the class itself, not to instances. Both User.create() (new this() inside a static method means new User()) and new User() bump User.count to 2. Instances don't see static properties or methods.",
+    followUp: "Reach a static from an instance with this.constructor.count.",
+  },
+  {
+    id: "class-private",
+    title: "Private fields",
+    topic: "Classes & prototypes",
+    code: `class Wallet {
+  #balance = 100;
+  get balance() {
+    return this.#balance;
+  }
+}
+const w = new Wallet();
+w.balance = 500;
+w["#balance"] = 1;
+console.log(w.balance);
+console.log(Object.keys(w));`,
+    output: ["100", "[\"#balance\"]"],
+    options: ["100\n[\"#balance\"]", "500\n[]", "1\n[\"#balance\"]", "100\n[]"],
+    explain:
+      "balance has only a getter, so assigning to it is silently ignored (outside strict mode). #balance is truly private and can't be reached with a string: w['#balance'] = 1 just creates an ordinary property whose name happens to be '#balance', which is the only own key.",
+    followUp: "Before # fields, privacy was a naming convention (_balance) or a closure.",
+  },
+  {
+    id: "getter-lazy",
+    title: "A getter runs every time",
+    topic: "Getters & generators",
+    code: `let calls = 0;
+const obj = {
+  get now() {
+    calls++;
+    return calls;
+  },
+};
+console.log(obj.now, obj.now);
+const copy = { ...obj };
+console.log(copy.now, copy.now, calls);`,
+    output: ["1 2", "3 3 3"],
+    options: ["1 1\n1 1 1", "1 2\n3 4 4", "1 2\n3 3 3", "1 2\n1 2 2"],
+    explain:
+      "A getter runs on every read, so the first line prints 1 2. Spreading reads now once (calls becomes 3) and copies the value, not the getter, so copy.now is a plain property holding 3.",
+    followUp: "To copy getters themselves, use Object.defineProperties(target, Object.getOwnPropertyDescriptors(source)).",
+  },
+  {
+    id: "getter-setter",
+    title: "A setter with validation",
+    topic: "Getters & generators",
+    code: `const temp = {
+  _c: 0,
+  get f() {
+    return this._c * 9 / 5 + 32;
+  },
+  set f(value) {
+    this._c = (value - 32) * 5 / 9;
+  },
+};
+temp.f = 212;
+console.log(temp._c, temp.f);
+console.log(JSON.stringify(temp));`,
+    output: ["100 212", "{\"_c\":100,\"f\":212}"],
+    options: ["100 212\n{\"_c\":100}", "100 212\n{\"_c\":100,\"f\":212}", "212 212\n{\"_c\":212,\"f\":212}", "100 212\n{\"_c\":100,\"f\":null}"],
+    explain:
+      "The setter converts 212\u00b0F to 100\u00b0C and stores it in _c; the getter converts back. JSON.stringify reads every enumerable property, and an accessor defined in an object literal is enumerable, so the getter is called and f appears with its value.",
+    followUp: "Define a toJSON method to control what gets serialised.",
+  },
+  {
+    id: "generator-lazy",
+    title: "Generators are lazy",
+    topic: "Getters & generators",
+    code: `function* gen() {
+  console.log("start");
+  yield 1;
+  console.log("middle");
+  yield 2;
+  console.log("end");
+}
+const it = gen();
+console.log("created");
+console.log(it.next().value);
+console.log(it.next().value);
+console.log(it.next().done);`,
+    output: ["created", "start", "1", "middle", "2", "end", "true"],
+    options: ["start\ncreated\n1\nmiddle\n2\nend\ntrue", "created\nstart\n1\nmiddle\n2\nend\ntrue", "created\nstart\nmiddle\nend\n1\n2\ntrue", "created\n1\n2\nstart\nmiddle\nend\ntrue"],
+    explain:
+      "Calling a generator function runs none of its body: it just returns an iterator. Each next() runs until the next yield and pauses there. The third next() runs the rest (\"end\") and reports done: true.",
+    followUp: "Generators enable lazy sequences (infinite ranges, paging) and were how async/await was first built (co, redux-saga).",
+  },
+  {
+    id: "generator-next-arg",
+    title: "Passing values into next()",
+    topic: "Getters & generators",
+    code: `function* talk() {
+  const name = yield "name?";
+  const age = yield "hi " + name;
+  return name + " is " + age;
+}
+const t = talk();
+console.log(t.next("ignored").value);
+console.log(t.next("Jay").value);
+console.log(t.next(30).value);`,
+    output: ["name?", "hi Jay", "Jay is 30"],
+    options: ["name?\nhi Jay\nJay is 30", "name?\nhi ignored\nignored is Jay", "ignored\nhi Jay\nJay is 30", "name?\nhi undefined\nundefined is 30"],
+    explain:
+      "The value passed to next() becomes the result of the yield the generator is paused at. The first next() starts the generator; there's no paused yield yet, so 'ignored' is dropped. next('Jay') resumes the first yield with 'Jay'; next(30) resumes the second with 30, and the return value comes back as the last value.",
+  },
+  {
+    id: "generator-spread-return",
+    title: "Spreading a generator",
+    topic: "Getters & generators",
+    code: `function* nums() {
+  yield 1;
+  yield 2;
+  return 3;
+}
+console.log([...nums()]);
+for (const n of nums()) console.log(n);
+const [a, ...rest] = nums();
+console.log(a, rest);`,
+    output: ["[1, 2]", "1", "2", "1 [2]"],
+    options: ["[1, 2, 3]\n1\n2\n3\n1 [2, 3]", "[1, 2]\n1\n2\n1 [2]", "[1, 2]\n1\n2\n3\n1 [2]", "[1, 2, 3]\n1\n2\n1 [2]"],
+    explain:
+      "Spread, for\u2026of and destructuring all stop as soon as the iterator reports done: true, and the return value arrives on that same final step, so it's never included. Only explicit next() calls see it ({ value: 3, done: true }).",
+    followUp: "Use yield for every value you want iterated; return is for a final result read by next() or by yield* in another generator.",
   },
 ];
 

@@ -138,7 +138,7 @@ export function OutputPage() {
       <h1 className="mt-2 text-3xl font-bold tracking-tight">Predict the output</h1>
       <p className="mt-2 text-muted">
         The questions frontend interviews love: closures, hoisting, this, the event loop, promises,
-        type coercion, and React's render and effect order. Pick what the code prints, then read why.
+        type coercion, classes, getters and generators, and React's render and effect order. Pick what the code prints, then read why.
         Every answer here was checked by running the code (the React ones on real React 19, without
         StrictMode).
       </p>

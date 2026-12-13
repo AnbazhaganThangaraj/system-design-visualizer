@@ -9,6 +9,7 @@ export function CodingHome() {
   const picks = useCodingStore((s) => s.outputPicks);
   const polyfills = patterns.find((p) => p.id === "js-polyfills");
   const hooks = patterns.find((p) => p.id === "react-hooks");
+  const asyncP = patterns.find((p) => p.id === "js-async");
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
       <p className="font-mono text-xs uppercase tracking-wider text-accent">Coding interviews</p>
@@ -30,7 +31,7 @@ export function CodingHome() {
             Frontend interviews test the language and the framework: implement a utility, write a
             custom hook, or predict what code prints and what React renders.
           </p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <Link
               to="/coding/js-polyfills"
               className="rounded-xl border border-line bg-panel px-4 py-3 transition hover:border-accent/60"
@@ -42,6 +43,18 @@ export function CodingHome() {
                 {polyfills.problems.length} solved
               </span>
             </Link>
+            {asyncP && (
+              <Link
+                to="/coding/js-async"
+                className="rounded-xl border border-line bg-panel px-4 py-3 transition hover:border-accent/60"
+              >
+                <span className="block font-medium">Async control & utilities →</span>
+                <span className="text-xs text-muted">
+                  allSettled, race, any, concurrency limit, retry, call/apply, get, LRU, pipe ·{" "}
+                  {asyncP.problems.filter((x) => solved[x.id]).length}/{asyncP.problems.length} solved
+                </span>
+              </Link>
+            )}
             {hooks && (
               <Link
                 to="/coding/react-hooks"
@@ -60,7 +73,7 @@ export function CodingHome() {
             >
               <span className="block font-medium">Predict the output →</span>
               <span className="text-xs text-muted">
-                closures, this, event loop, promises, coercion, React renders ·{" "}
+                closures, this, event loop, promises, classes, generators, React renders ·{" "}
                 {outputQuestions.filter((q) => picks[q.id] !== undefined).length}/
                 {outputQuestions.length} answered
               </span>
