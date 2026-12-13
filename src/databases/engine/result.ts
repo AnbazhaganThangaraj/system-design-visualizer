@@ -61,6 +61,22 @@ export function display(v: unknown): string {
 
 const rowKey = (row: unknown[]) => JSON.stringify(row.map(normalizeValue));
 
+/** Pass/fail for a plan-checked question, from the EXPLAIN output. */
+export function checkPlan(
+  table: ResultTable,
+  check: { contains: string[]; forbids: string[] },
+): Verdict {
+  const plan = table.rows.map((r) => r.join(" ")).join("\n");
+  if (!/cost=|rows=/.test(plan)) {
+    return { ok: false, reason: "No query plan in the result. End with EXPLAIN SELECT …" };
+  }
+  const missing = check.contains.find((c) => !plan.includes(c));
+  if (missing) return { ok: false, reason: `The plan doesn't show "${missing}" yet.` };
+  const bad = check.forbids.find((c) => plan.includes(c));
+  if (bad) return { ok: false, reason: `The plan still has "${bad}".` };
+  return { ok: true };
+}
+
 export interface Verdict {
   ok: boolean;
   reason?: string;

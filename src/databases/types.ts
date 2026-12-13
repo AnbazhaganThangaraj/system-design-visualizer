@@ -16,8 +16,15 @@ export interface DbProblem {
   sql: string;
   /** Why the SQL works, and the trap to avoid. */
   sqlWhy: string;
-  mongo: string;
+  /** MongoDB answer; absent for PostgreSQL-only questions. */
+  mongo?: string;
   mongoWhy: string;
+  /** Read-only MongoDB equivalent when it can't run here (indexes, explain). */
+  mongoNote?: string;
+  /** Checked by the EXPLAIN plan instead of the rows. */
+  planCheck?: { contains: string[]; forbids: string[] };
+  /** Slow starting query loaded into the editor (plan-checked questions). */
+  slow?: string;
   hint: string;
   /** Asked often in interviews. */
   classic?: boolean;

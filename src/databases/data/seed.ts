@@ -101,6 +101,29 @@ export const TABLES: TableInfo[] = [
   },
 ];
 
+/** 100,000 generated rows for the indexing level, created the first time a query mentions it. */
+export const PAGE_VIEWS_TABLE: TableInfo = {
+  name: "page_views",
+  columns: [
+    { name: "id", type: "int", note: "PK · 100,000 rows" },
+    { name: "user_id", type: "int", note: "1–20" },
+    { name: "url", type: "text", note: "e.g. /checkout, /search/p/12" },
+    { name: "viewed_at", type: "timestamp" },
+    { name: "ms", type: "int", note: "load time" },
+  ],
+};
+
+export const PAGE_VIEWS_SQL = `
+CREATE TABLE page_views (id int PRIMARY KEY, user_id int NOT NULL, url text NOT NULL, viewed_at timestamp NOT NULL, ms int NOT NULL);
+INSERT INTO page_views
+SELECT g,
+       1 + (g * 7919) % 20,
+       (ARRAY['/', '/home', '/search', '/cart', '/checkout', '/account', '/help'])[1 + (g * 31) % 7]
+         || CASE WHEN g % 10 = 0 THEN '' ELSE '/p/' || (g % 400) END,
+       timestamp '2026-01-01' + g * interval '73 seconds',
+       20 + (g * 37) % 900
+FROM generate_series(1, 100000) g;`;
+
 const q = (v: string | number | null) =>
   v === null ? "NULL" : typeof v === "number" ? String(v) : `'${v.replace(/'/g, "''")}'`;
 

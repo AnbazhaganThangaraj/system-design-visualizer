@@ -40,7 +40,7 @@ export function CodingHome() {
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{x.title}</span>
                     <span className="font-mono text-[11px] text-faint">
-                      LeetCode {x.leetcode.number}
+                      {x.leetcode ? `LeetCode ${x.leetcode.number}` : "classic program"}
                     </span>
                   </span>
                   {solved[x.id] ? (

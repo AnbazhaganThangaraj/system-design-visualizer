@@ -3,8 +3,8 @@ import type { Faq, FaqSection } from "./types";
 export const faqSections: Record<FaqSection, { title: string; summary: string }> = {
   A: { title: "Write the query", summary: "The classics you'll be asked to write on the spot." },
   B: { title: "SQL concepts", summary: "Explain-it questions about how SQL behaves." },
-  C: { title: "Performance and indexes", summary: "Coming next." },
-  D: { title: "Transactions and consistency", summary: "Coming next." },
+  C: { title: "Performance and indexes", summary: "Indexes, plans and query patterns that scale." },
+  D: { title: "Transactions and consistency", summary: "ACID, isolation, locking and deadlocks." },
   E: { title: "MongoDB", summary: "Documents, pipelines, indexes, replicas and shards." },
   F: { title: "PostgreSQL specifics", summary: "Coming next." },
 };
@@ -563,6 +563,236 @@ SELECT * FROM coupons;`,
     kind: "explain",
     level: "intermediate",
     lessonId: "sql-nosql",
+  },
+
+  /* ================= C. Performance and indexes ================= */
+  {
+    id: "what-is-an-index",
+    section: "C",
+    q: "What is an index, and how does a B-tree index work?",
+    answer:
+      "An index is a separate, sorted structure that points to table rows, like the index at the back of a book. A B-tree keeps keys sorted in a shallow, balanced tree, so finding one key among millions takes a handful of page reads (O(log n)) instead of reading every row. Because it's sorted, it also serves ranges (BETWEEN, >, <) and ORDER BY.",
+    sql: `-- id has an index (every primary key gets one); url doesn't.
+EXPLAIN
+SELECT * FROM page_views WHERE id = 50000;`,
+    detail:
+      "Run it: an Index Scan using page_views_pkey. Change the filter to url = '/checkout' and run it again: a Seq Scan over all 100,000 rows.",
+    followUp: {
+      q: "Then why not index every column?",
+      a: "Every index has to be updated on each INSERT, UPDATE and DELETE, so writes get slower. Indexes also take disk and memory, and the planner ignores ones that don't help. Index the columns your frequent queries filter, join and sort on, and drop unused ones (pg_stat_user_indexes shows idx_scan = 0).",
+    },
+    db: "both",
+    kind: "explain",
+    level: "beginner",
+    problemId: "index-a-lookup",
+    lessonId: "indexes",
+  },
+  {
+    id: "composite-index-order",
+    section: "C",
+    q: "Does column order matter in a composite index?",
+    answer:
+      "Yes. An index on (a, b) is sorted by a, then by b within each a: like a phone book sorted by surname, then first name. It helps queries on a, or on a and b, and a filter on a with ORDER BY b. It can't help a query on b alone, just as a phone book can't find every 'Priya' quickly. This is the leftmost-prefix rule. Put equality columns first, then the sort or range column.",
+    sql: `CREATE INDEX ON page_views (user_id, viewed_at);
+
+-- Uses the index: user_id is the leftmost column
+EXPLAIN
+SELECT * FROM page_views WHERE user_id = 7 ORDER BY viewed_at DESC LIMIT 5;`,
+    detail:
+      "Try changing the WHERE to viewed_at > '2026-03-01' (without user_id): the index can't be used to find those rows.",
+    db: "both",
+    kind: "explain",
+    level: "intermediate",
+    problemId: "composite-index-order",
+    lessonId: "indexes",
+  },
+  {
+    id: "why-index-not-used",
+    section: "C",
+    q: "Why isn't my index being used?",
+    answer:
+      "The usual causes: a function or cast on the column (lower(email), created_at::date); a leading wildcard (LIKE '%term'); a filter that matches a big share of the table, where a scan is genuinely cheaper; the wrong column order in a composite index; or out-of-date statistics. Check with EXPLAIN, then fix the query or index the expression.",
+    sql: `CREATE INDEX ON page_views (url);
+
+-- Leading wildcard: the B-tree can't help, so this is a Seq Scan
+EXPLAIN
+SELECT * FROM page_views WHERE url LIKE '%checkout';`,
+    followUp: {
+      q: "So how do you search for text in the middle of a value?",
+      a: "Use a trigram index (the pg_trgm extension with GIN), which supports LIKE '%term%'. Or use full-text search (tsvector with a GIN index) for words. In MongoDB, use a text index or Atlas Search.",
+    },
+    db: "both",
+    kind: "explain",
+    level: "intermediate",
+    problemId: "index-not-used",
+  },
+  {
+    id: "read-explain",
+    section: "C",
+    q: "How do you read EXPLAIN / EXPLAIN ANALYZE?",
+    answer:
+      "EXPLAIN shows the plan the database chose; EXPLAIN ANALYZE also runs the query and adds actual times and row counts. Read it from the most indented line outwards. For each node, check the type (Seq Scan, Index Scan, Hash Join, Sort) and the estimated vs actual rows. Look for these red flags: a Seq Scan with a selective filter on a big table, estimates off by 10× or more (stale statistics; run ANALYZE), a Sort spilling to disk, or a Nested Loop over many outer rows.",
+    sql: `EXPLAIN ANALYZE
+SELECT user_id, COUNT(*) AS slow_views
+FROM page_views
+WHERE ms > 800
+GROUP BY user_id;`,
+    detail:
+      "cost=0.00..2067.00 is startup..total in arbitrary units: compare plans with it, don't read it as time. rows= is the estimate, actual rows= what really happened. loops= tells you how many times the node ran; multiply to get its real total.",
+    db: "postgres",
+    kind: "explain",
+    level: "intermediate",
+  },
+  {
+    id: "n-plus-one",
+    section: "C",
+    q: "What is the N+1 query problem?",
+    answer:
+      "Code loads a list with 1 query, then runs 1 more query per item to load related data, for example each order's customer. 100 orders means 101 round trips. Fix it by fetching everything in one or two queries: a JOIN, or a second query with WHERE id IN (…). ORMs call this eager loading (include, joinedload, populate); GraphQL servers batch with DataLoader.",
+    sql: `-- One query instead of 1 + N
+SELECT o.id, o.total, u.name
+FROM orders o
+JOIN users u ON u.id = o.user_id
+ORDER BY o.id
+LIMIT 10;`,
+    mongo: `// Two queries instead of 1 + N: fetch the orders, then all their users at once
+db.users.find({ _id: { $in: [6, 16, 10] } }, { name: 1 })`,
+    followUp: {
+      q: "How do you spot it?",
+      a: "Many near-identical queries in the logs or APM traces for a single request; a page that slows down linearly with the number of items; ORM query logging (or tools like Bullet in Rails) during development.",
+    },
+    db: "both",
+    kind: "explain",
+    level: "beginner",
+  },
+  {
+    id: "offset-vs-keyset",
+    section: "C",
+    q: "OFFSET pagination vs keyset (cursor) pagination?",
+    answer:
+      "OFFSET n reads and discards n rows, so deep pages get slower and slower, and rows shift when new ones are inserted. Keyset pagination remembers the last row's sort key and asks for rows after it (WHERE id > last_id ORDER BY id LIMIT 20). Every page is an index seek: constant speed and stable results. The cost: no jumping to an arbitrary page number. Use it for feeds, infinite scroll and APIs.",
+    sql: `-- Keyset with a non-unique sort column: use (date, id) as the cursor
+SELECT id, order_date, total
+FROM orders
+WHERE (order_date, id) > ('2026-02-10', 20)
+ORDER BY order_date, id
+LIMIT 10;`,
+    mongo: `db.orders.find({
+  $or: [
+    { orderDate: { $gt: ISODate("2026-02-10") } },
+    { orderDate: ISODate("2026-02-10"), _id: { $gt: 20 } }
+  ]
+}).sort({ orderDate: 1, _id: 1 }).limit(10)`,
+    db: "both",
+    kind: "explain",
+    level: "intermediate",
+    problemId: "keyset-pagination",
+    lessonId: "api-design",
+  },
+  {
+    id: "covering-partial-index",
+    section: "C",
+    q: "What are covering indexes and partial indexes?",
+    answer:
+      "A covering index contains every column a query needs, so the database answers from the index alone (an Index Only Scan) without reading the table. A partial index only indexes rows matching a condition, for example only pending orders or only slow requests. It's smaller and faster, and it's used when the query's WHERE implies that condition.",
+    sql: `-- Partial index: only the slow page views (about 8% of rows)
+CREATE INDEX idx_slow_views ON page_views (user_id) WHERE ms > 850;
+
+EXPLAIN
+SELECT * FROM page_views WHERE ms > 850 AND user_id = 4;`,
+    followUp: {
+      q: "MongoDB equivalents?",
+      a: "Covered queries (all filtered and returned fields are in the index, _id excluded) and partial indexes (createIndex(…, { partialFilterExpression: { ms: { $gt: 850 } } })).",
+    },
+    db: "both",
+    kind: "explain",
+    level: "advanced",
+    problemId: "covering-index",
+  },
+
+  /* ================= D. Transactions and consistency ================= */
+  {
+    id: "acid",
+    section: "D",
+    q: "Explain ACID.",
+    answer:
+      "Atomicity: all of a transaction's changes happen, or none do. Consistency: it moves the database from one valid state to another (constraints hold). Isolation: concurrent transactions don't see each other's half-done work. How strictly depends on the isolation level. Durability: once committed, the change survives a crash (it's in the write-ahead log). The classic example is a bank transfer: debit and credit must both happen, or neither.",
+    snippet: {
+      lang: "sql",
+      code: `BEGIN;
+UPDATE accounts SET balance = balance - 500 WHERE id = 1;
+UPDATE accounts SET balance = balance + 500 WHERE id = 2;
+COMMIT;   -- or ROLLBACK; and neither update happened`,
+    },
+    followUp: {
+      q: "Is MongoDB ACID?",
+      a: "Single-document writes always are. Multi-document transactions have been ACID since 4.0 (replica sets) and 4.2 (sharded clusters), at extra cost.",
+    },
+    db: "both",
+    kind: "explain",
+    level: "beginner",
+    lessonId: "transactions",
+  },
+  {
+    id: "isolation-levels",
+    section: "D",
+    q: "What are the isolation levels, and which anomalies does each prevent?",
+    answer:
+      "Read Uncommitted allows dirty reads (seeing others' uncommitted changes); PostgreSQL treats it as Read Committed. Read Committed, PostgreSQL's default, sees only committed data, but the same query can return different results within one transaction (non-repeatable reads). Repeatable Read gives the whole transaction one snapshot; in PostgreSQL that also prevents phantoms. Serializable makes concurrent transactions behave as if run one at a time: PostgreSQL aborts one with a serialization failure, and the app must retry.",
+    sql: `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+SHOW transaction_isolation;`,
+    detail:
+      "Higher levels give fewer surprises but more aborted transactions to retry. Most apps use Read Committed plus explicit locks or conditional updates where it matters. Write skew, where two transactions each read and then write different rows and together break a rule (two doctors both going off call), is only prevented by Serializable.",
+    db: "postgres",
+    kind: "explain",
+    level: "advanced",
+    lessonId: "transactions",
+  },
+  {
+    id: "optimistic-pessimistic-locking",
+    section: "D",
+    q: "Optimistic vs pessimistic locking? What does SELECT … FOR UPDATE do?",
+    answer:
+      "Pessimistic locking locks the row up front: SELECT … FOR UPDATE makes other writers wait until you commit. It's safe under heavy contention, but holds locks. Optimistic locking takes no lock. The update only succeeds if the row hasn't changed since you read it (WHERE version = 7, or WHERE stock = 15); if 0 rows were updated, someone beat you, so you retry. Use optimistic locking when conflicts are rare, like editing a profile, and pessimistic when they're likely, like the last few tickets.",
+    sql: `-- Optimistic: succeeds only if stock is still what we read (15)
+UPDATE products
+SET stock = stock - 1
+WHERE id = 3 AND stock = 15
+RETURNING id, stock;`,
+    mongo: `// Atomic conditional decrement: never sells below zero
+db.products.updateOne({ _id: 3, stock: { $gt: 0 } }, { $inc: { stock: -1 } })`,
+    detail:
+      "For counters there's often a third option that needs neither: one atomic conditional update such as UPDATE … SET stock = stock - 1 WHERE id = 3 AND stock > 0. The database applies it safely even under concurrency.",
+    followUp: {
+      q: "What's a lost update?",
+      a: "Two users read stock = 15, both write 14: one sale vanished. Read-modify-write in application code causes it. Fix it with SET stock = stock - 1 (relative update), a version check, or FOR UPDATE.",
+    },
+    db: "both",
+    kind: "explain",
+    level: "intermediate",
+  },
+  {
+    id: "deadlocks",
+    section: "D",
+    q: "What is a deadlock, and how do you avoid one?",
+    answer:
+      "Two transactions each hold a lock the other needs: A locked row 1 and waits for row 2, while B locked row 2 and waits for row 1. Neither can continue. PostgreSQL detects this after deadlock_timeout (1 s by default) and aborts one with a deadlock error. Avoid it by always locking rows in the same order (for example by id), keeping transactions short, and retrying when it happens.",
+    snippet: {
+      lang: "sql",
+      code: `-- Session A                         -- Session B
+BEGIN;                               BEGIN;
+UPDATE accounts SET … WHERE id = 1;  UPDATE accounts SET … WHERE id = 2;
+UPDATE accounts SET … WHERE id = 2;  UPDATE accounts SET … WHERE id = 1;
+-- waits for B                       -- waits for A → deadlock, one is aborted`,
+    },
+    followUp: {
+      q: "Deadlock vs a long lock wait?",
+      a: "A lock wait ends when the holder commits; a deadlock never resolves by itself. For waits, set lock_timeout or statement_timeout so requests fail fast instead of piling up.",
+    },
+    db: "postgres",
+    kind: "explain",
+    level: "intermediate",
+    lessonId: "transactions",
   },
 
   /* ================= E. MongoDB ================= */

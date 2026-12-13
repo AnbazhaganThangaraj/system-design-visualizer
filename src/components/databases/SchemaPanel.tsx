@@ -1,5 +1,10 @@
 import { useMemo, useState } from "react";
-import { COLLECTION_NOTES, mongoCollections, TABLES } from "../../databases/data/seed";
+import {
+  COLLECTION_NOTES,
+  mongoCollections,
+  PAGE_VIEWS_TABLE,
+  TABLES,
+} from "../../databases/data/seed";
 import type { Engine } from "../../databases/engine";
 import { runReference } from "../../databases/engine";
 import type { ResultTable } from "../../databases/engine/result";
@@ -10,7 +15,10 @@ const pretty = (doc: unknown) =>
 
 /** Tables (PostgreSQL) or collections (MongoDB) a question uses, with a peek at the data. */
 export function SchemaPanel({ engine, names }: { engine: Engine; names?: string[] }) {
-  const list = engine === "sql" ? TABLES.filter((t) => !names || names.includes(t.name)) : null;
+  const list =
+    engine === "sql"
+      ? [...TABLES, PAGE_VIEWS_TABLE].filter((t) => !names || names.includes(t.name))
+      : null;
   const collections = useMemo(() => mongoCollections(), []);
   const colNames = Object.keys(collections).filter((n) => !names || names.includes(n));
   const [peek, setPeek] = useState<Record<string, ResultTable | undefined>>({});

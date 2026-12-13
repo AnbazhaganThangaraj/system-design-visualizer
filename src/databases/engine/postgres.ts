@@ -1,5 +1,5 @@
 import type { PGlite } from "@electric-sql/pglite";
-import { SEED_SQL } from "../data/seed";
+import { PAGE_VIEWS_SQL, SEED_SQL } from "../data/seed";
 import type { ResultTable, RunOutput } from "./result";
 
 let dbPromise: Promise<PGlite> | null = null;
@@ -13,6 +13,18 @@ export function getPostgres(): Promise<PGlite> {
     return db;
   })();
   return dbPromise;
+}
+
+let pageViews: Promise<void> | null = null;
+
+/** The 100k-row table is built only when a query needs it (about half a second). */
+function ensurePageViews(db: PGlite): Promise<void> {
+  pageViews ??= (async () => {
+    await db.exec(PAGE_VIEWS_SQL);
+    // Outside any transaction: fresh statistics and a visibility map for index-only scans.
+    await db.exec("VACUUM ANALYZE page_views");
+  })();
+  return pageViews;
 }
 
 const TX_CONTROL = /^\s*(begin|commit|rollback|start\s+transaction|end)\b/im;
@@ -30,6 +42,7 @@ export async function runSql(sql: string): Promise<RunOutput> {
     };
   }
   const db = await getPostgres();
+  if (/page_views/i.test(sql)) await ensurePageViews(db);
   const t0 = performance.now();
   await db.exec("BEGIN");
   try {

@@ -65,14 +65,18 @@ function ProblemView({ problem }: { problem: Problem }) {
               ✓ solved
             </span>
           )}
-          <a
-            href={`https://leetcode.com/problems/${problem.leetcode.slug}/`}
-            target="_blank"
-            rel="noreferrer"
-            className="font-mono text-xs text-accent hover:underline"
-          >
-            LeetCode {problem.leetcode.number} ↗
-          </a>
+          {problem.leetcode ? (
+            <a
+              href={`https://leetcode.com/problems/${problem.leetcode.slug}/`}
+              target="_blank"
+              rel="noreferrer"
+              className="font-mono text-xs text-accent hover:underline"
+            >
+              LeetCode {problem.leetcode.number} ↗
+            </a>
+          ) : (
+            <span className="font-mono text-xs text-faint">classic interview program</span>
+          )}
         </div>
       </header>
 

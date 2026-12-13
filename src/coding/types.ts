@@ -50,7 +50,8 @@ export interface Problem {
   title: string;
   patternId: string;
   difficulty: "easy" | "medium" | "hard";
-  leetcode: { number: number; slug: string };
+  /** Absent for classic interview programs that aren't on LeetCode. */
+  leetcode?: { number: number; slug: string };
   /** Name of the function to implement. */
   entry: string;
   statement: string;
@@ -83,4 +84,6 @@ export interface Pattern {
   template: string;
   gotchas: string[];
   problems: Problem[];
+  /** Problems that belong here too but live in another pattern. */
+  related?: { patternId: string; problemId: string; title: string }[];
 }

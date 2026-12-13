@@ -6,11 +6,10 @@ import { useDbStore } from "../../store/dbStore";
 import { DIFFICULTY_STYLE } from "../coding/styles";
 
 const UPCOMING = [
-  "Level 6: messy data (NULLs, CASE, dates, filling gaps)",
-  "Level 7: indexes and EXPLAIN",
+  "Level 7: messy data (NULLs, CASE, dates, filling gaps)",
   "Level 8: JSONB, PostgreSQL as a document store",
   "MongoDB updates and upserts",
-  "FAQ: performance, transactions, PostgreSQL specifics",
+  "FAQ: PostgreSQL specifics",
   "Quiz and cheatsheet",
 ];
 
@@ -19,6 +18,7 @@ export function DatabasesHome() {
   const read = useDbStore((s) => s.readConcepts);
   const sqlDone = problems.filter((p) => solved[p.id]?.sql).length;
   const mongoDone = problems.filter((p) => solved[p.id]?.mongo).length;
+  const mongoTotal = problems.filter((p) => p.mongo).length;
   const readCount = concepts.filter((c) => read[c.id]).length;
 
   return (
@@ -44,8 +44,8 @@ export function DatabasesHome() {
           {
             to: "/databases/practice/cheap-products",
             label: "2. Practice",
-            text: `${problems.length} questions in 5 levels, each in both databases.`,
-            stat: `SQL ${sqlDone}/${problems.length} · Mongo ${mongoDone}/${problems.length}`,
+            text: `${problems.length} questions in ${levels.length} levels, in both databases.`,
+            stat: `SQL ${sqlDone}/${problems.length} · Mongo ${mongoDone}/${mongoTotal}`,
           },
           {
             to: "/databases/faq",
@@ -107,7 +107,8 @@ export function DatabasesHome() {
               </h2>
               <span className="font-mono text-xs text-muted">
                 SQL {list.filter((p) => solved[p.id]?.sql).length}/{list.length} · Mongo{" "}
-                {list.filter((p) => solved[p.id]?.mongo).length}/{list.length}
+                {list.filter((p) => solved[p.id]?.mongo).length}/
+                {list.filter((p) => p.mongo).length}
               </span>
             </div>
             <p className="mt-1 max-w-3xl text-sm text-muted">{l.summary}</p>
@@ -128,13 +129,15 @@ export function DatabasesHome() {
                       >
                         {solved[p.id]?.sql ? "✓" : "○"} SQL
                       </span>{" "}
-                      <span
-                        className={
-                          solved[p.id]?.mongo ? "text-emerald-600 dark:text-emerald-400" : ""
-                        }
-                      >
-                        {solved[p.id]?.mongo ? "✓" : "○"} Mongo
-                      </span>
+                      {p.mongo && (
+                        <span
+                          className={
+                            solved[p.id]?.mongo ? "text-emerald-600 dark:text-emerald-400" : ""
+                          }
+                        >
+                          {solved[p.id]?.mongo ? "✓" : "○"} Mongo
+                        </span>
+                      )}
                       {p.classic && " · interview classic"}
                     </span>
                   </span>

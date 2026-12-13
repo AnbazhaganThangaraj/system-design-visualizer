@@ -77,6 +77,28 @@ export function PatternPage() {
           </li>
         ))}
       </ol>
+      {pattern.related && pattern.related.length > 0 && (
+        <>
+          <h2 className="mt-8 font-mono text-sm font-semibold uppercase tracking-wider">
+            Also part of this set
+          </h2>
+          <ul className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line bg-panel">
+            {pattern.related.map((r) => (
+              <li key={r.problemId}>
+                <Link
+                  to={`/coding/${r.patternId}/${r.problemId}`}
+                  className="flex items-center gap-3 px-4 py-3 hover:bg-panel-2"
+                >
+                  <span className="flex-1 font-medium">{r.title}</span>
+                  <span className="font-mono text-[11px] text-faint">
+                    in {getPattern(r.patternId)?.title ?? r.patternId} →
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 }

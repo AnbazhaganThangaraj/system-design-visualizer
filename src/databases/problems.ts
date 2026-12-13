@@ -31,6 +31,12 @@ export const levels: DbLevel[] = [
     summary:
       "Rank, number, look back and keep running totals without collapsing rows. In MongoDB: $setWindowFields.",
   },
+  {
+    level: 6,
+    title: "Indexes and EXPLAIN",
+    summary:
+      "Make slow queries fast on a 100,000-row page_views table. You're checked on the query plan PostgreSQL chooses, not the rows. MongoDB equivalents are shown for reading.",
+  },
 ];
 
 export const problems: DbProblem[] = [
@@ -771,6 +777,152 @@ ORDER BY user_id;`,
     mongoWhy:
       "The same trick: number each user's logins, subtract that many days from the date, and group by the result. A compound _id ({ userId, grp }) groups by two keys at once.",
     hint: "Date minus row number is constant within a streak.",
+    classic: true,
+  },
+
+  /* ---------------- Level 6: Indexes and EXPLAIN ---------------- */
+  {
+    id: "index-a-lookup",
+    level: 6,
+    title: "Stop scanning the whole table",
+    difficulty: "easy",
+    prompt:
+      "This query reads all 100,000 page views to find the /checkout ones (a Seq Scan). Add an index so PostgreSQL can jump straight to them, then EXPLAIN the same query. Pass: the plan uses an index for url = '/checkout' and has no Seq Scan.",
+    tables: ["page_views"],
+    collections: [],
+    ordered: false,
+    slow: `-- Run this first and read the plan: "Seq Scan" = every row is read.
+EXPLAIN
+SELECT * FROM page_views WHERE url = '/checkout';`,
+    sql: `CREATE INDEX idx_page_views_url ON page_views (url);
+
+EXPLAIN
+SELECT * FROM page_views WHERE url = '/checkout';`,
+    planCheck: { contains: ["Index", "'/checkout'"], forbids: ["Seq Scan"] },
+    sqlWhy:
+      "A B-tree index on url keeps the values sorted with pointers to their rows, so finding '/checkout' takes a few page reads instead of reading 100,000 rows. The plan shows a Bitmap Index Scan: PostgreSQL collects the matching row locations from the index, then reads those table pages in order. With fewer matches it would use a plain Index Scan. The estimated cost drops from about 2,000 to under 900.",
+    mongoNote: `db.pageViews.createIndex({ url: 1 })
+db.pageViews.find({ url: "/checkout" }).explain("executionStats")
+// before: COLLSCAN · after: IXSCAN, totalDocsExamined ≈ nReturned`,
+    mongoWhy:
+      "Same idea in MongoDB: without an index, explain() shows COLLSCAN (every document); with one, IXSCAN. Compare totalDocsExamined with nReturned: close together means the index is doing its job.",
+    hint: "CREATE INDEX … ON page_views (url); then the same EXPLAIN.",
+    classic: true,
+  },
+  {
+    id: "composite-index-order",
+    level: 6,
+    title: "Latest views without sorting",
+    difficulty: "medium",
+    prompt:
+      "Show a user's 10 most recent page views. Right now PostgreSQL scans the table, then sorts about 5,000 rows to keep 10. Create one index that both finds user 3's rows and returns them already in time order. Pass: an Index Scan, with no Sort and no Seq Scan.",
+    tables: ["page_views"],
+    collections: [],
+    ordered: false,
+    slow: `EXPLAIN
+SELECT * FROM page_views
+WHERE user_id = 3
+ORDER BY viewed_at DESC
+LIMIT 10;`,
+    sql: `CREATE INDEX idx_page_views_user_time ON page_views (user_id, viewed_at);
+
+EXPLAIN
+SELECT * FROM page_views
+WHERE user_id = 3
+ORDER BY viewed_at DESC
+LIMIT 10;`,
+    planCheck: { contains: ["Index Scan", "user_id = 3"], forbids: ["Sort", "Seq Scan"] },
+    sqlWhy:
+      "A composite index (user_id, viewed_at) is sorted by user_id, then by viewed_at within each user. So user 3's views sit together, already in time order: PostgreSQL reads that slice backwards and stops after 10 (Index Scan Backward, no Sort). Column order matters: (viewed_at, user_id) couldn't do this, and an index on user_id alone would still need the sort. This is the leftmost-prefix rule: the index also serves WHERE user_id = 3 alone, but not WHERE viewed_at > … alone.",
+    mongoNote: `db.pageViews.createIndex({ userId: 1, viewedAt: -1 })
+db.pageViews.find({ userId: 3 }).sort({ viewedAt: -1 }).limit(10)
+// ESR rule: Equality (userId) first, then Sort (viewedAt), then Range fields`,
+    mongoWhy:
+      "MongoDB follows the same logic, written as the ESR rule: fields you match exactly first, then the fields you sort on, then range filters. A compound index can be read in either direction, so 1 or -1 on viewedAt both work for a single sort key.",
+    hint: "Two columns in one index: the equality column first, then the sort column.",
+    classic: true,
+  },
+  {
+    id: "index-not-used",
+    level: 6,
+    title: "Why isn't my index used?",
+    difficulty: "medium",
+    prompt:
+      "There's already an index on url, yet a case-insensitive search with lower(url) still scans the whole table. Make the lower(url) = '/checkout' query use an index. Pass: an index is used for lower(url), and no Seq Scan.",
+    tables: ["page_views"],
+    collections: [],
+    ordered: false,
+    slow: `CREATE INDEX idx_page_views_url ON page_views (url);
+
+-- The index exists, but look at the plan:
+EXPLAIN
+SELECT * FROM page_views WHERE lower(url) = '/checkout';`,
+    sql: `CREATE INDEX idx_page_views_lower_url ON page_views (lower(url));
+
+EXPLAIN
+SELECT * FROM page_views WHERE lower(url) = '/checkout';`,
+    planCheck: { contains: ["Index", "lower(url)"], forbids: ["Seq Scan"] },
+    sqlWhy:
+      "The index on url stores url values, but the query asks about lower(url): a different value the index doesn't contain, so PostgreSQL computes it for every row. An expression index stores lower(url) itself. Other reasons an index is skipped: a leading wildcard (LIKE '%checkout'), a cast or type mismatch on the column, OR across different columns, or a filter that matches so many rows that a scan really is cheaper.",
+    mongoNote: `// MongoDB has no expression indexes. Store a normalised copy and index it:
+db.pageViews.updateMany({}, [{ $set: { urlLower: { $toLower: "$url" } } }])
+db.pageViews.createIndex({ urlLower: 1 })
+// or: an index with a case-insensitive collation, queried with the same collation`,
+    mongoWhy:
+      "MongoDB can't index a function of a field. Store the normalised value in its own field and index that, or create the index with a case-insensitive collation and query with the same collation.",
+    hint: "Index the expression itself: ON page_views (lower(url)).",
+    classic: true,
+  },
+  {
+    id: "covering-index",
+    level: 6,
+    title: "Answer from the index alone",
+    difficulty: "hard",
+    prompt:
+      "A dashboard only needs user_id and ms (load time) for one user. Create an index that holds everything this query reads, so PostgreSQL never touches the table. Pass: the plan shows an Index Only Scan for user_id = 5.",
+    tables: ["page_views"],
+    collections: [],
+    ordered: false,
+    slow: `EXPLAIN
+SELECT user_id, ms FROM page_views WHERE user_id = 5;`,
+    sql: `CREATE INDEX idx_page_views_user_ms ON page_views (user_id) INCLUDE (ms);
+
+EXPLAIN
+SELECT user_id, ms FROM page_views WHERE user_id = 5;`,
+    planCheck: { contains: ["Index Only Scan", "user_id = 5"], forbids: ["Seq Scan"] },
+    sqlWhy:
+      "A covering index holds every column the query needs, so PostgreSQL answers from the index and skips the table: an Index Only Scan. INCLUDE (PostgreSQL 11+) stores ms in the index without making it part of the search key; (user_id, ms) as two key columns also works. Index-only scans rely on VACUUM marking pages all-visible, which is one reason busy tables need autovacuum to keep up.",
+    mongoNote: `db.pageViews.createIndex({ userId: 1, ms: 1 })
+db.pageViews.find({ userId: 5 }, { _id: 0, userId: 1, ms: 1 })
+// a "covered query": explain() shows totalDocsExamined: 0`,
+    mongoWhy:
+      "MongoDB calls this a covered query: every filtered and returned field is in the index and _id is excluded, so explain() shows totalDocsExamined: 0.",
+    hint: "Put the extra column in the index with INCLUDE.",
+  },
+  {
+    id: "keyset-pagination",
+    level: 6,
+    title: "Keyset pagination",
+    difficulty: "medium",
+    prompt:
+      "Orders are listed 10 per page by id, and page 2 ended at order id 20. Fetch page 3 (id, order date and total) without OFFSET, using the last id you saw.",
+    tables: ["orders"],
+    collections: ["orders"],
+    ordered: true,
+    sql: `SELECT id, order_date, total
+FROM orders
+WHERE id > 20
+ORDER BY id
+LIMIT 10;`,
+    sqlWhy:
+      "OFFSET 20 makes the database read and throw away 20 rows; on page 5,000 that's 50,000 wasted rows, and every page gets slower. Keyset (cursor) pagination remembers the last key and seeks straight to it through the index, so every page costs the same, and rows aren't skipped or repeated when new ones arrive. The trade-off: you can't jump straight to page 37. When sorting by a non-unique column, add a tie-breaker: WHERE (created_at, id) > ($1, $2) ORDER BY created_at, id.",
+    mongo: `db.orders
+  .find({ _id: { $gt: 20 } }, { orderDate: 1, total: 1 })
+  .sort({ _id: 1 })
+  .limit(10)`,
+    mongoWhy:
+      "Same pattern: filter on the last _id seen instead of skip(20). skip() has the same cost problem as OFFSET.",
+    hint: "WHERE id > last_seen_id ORDER BY id LIMIT 10.",
     classic: true,
   },
 ];

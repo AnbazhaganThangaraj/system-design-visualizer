@@ -43,8 +43,15 @@ export function equal(a: unknown, b: unknown, unordered = false): boolean {
     return a.every((v, i) => equal(v, b[i]));
   }
   if (typeof a === "number" && typeof b === "number") return Object.is(a, b) || a === b;
+  if (isPlainObject(a) && isPlainObject(b)) {
+    const ka = Object.keys(a);
+    return ka.length === Object.keys(b).length && ka.every((k) => k in b && equal(a[k], b[k]));
+  }
   return a === b;
 }
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && Object.getPrototypeOf(v) === Object.prototype;
 
 const byJson = (p: unknown, q: unknown) => (JSON.stringify(p) < JSON.stringify(q) ? -1 : 1);
 

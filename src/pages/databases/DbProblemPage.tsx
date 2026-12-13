@@ -107,17 +107,32 @@ function ProblemView({ problem }: { problem: DbProblem }) {
         <p className="leading-relaxed">{problem.prompt}</p>
       </Section>
 
-      <Section title="Your answer" right={<EngineTabs engine={engine} onChange={setEngine} />}>
+      <Section
+        title="Your answer"
+        right={
+          problem.mongo ? (
+            <EngineTabs engine={engine} onChange={setEngine} />
+          ) : (
+            <span className="font-mono text-[11px] text-faint">PostgreSQL only</span>
+          )
+        }
+      >
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0">
             <QueryRunner
               key={engine}
               engine={engine}
               storageKey={`${problem.id}:${engine}`}
-              reference={{
-                code: engine === "sql" ? problem.sql : problem.mongo,
-                ordered: problem.ordered,
-              }}
+              initial={engine === "sql" ? problem.slow : undefined}
+              planCheck={engine === "sql" ? problem.planCheck : undefined}
+              reference={
+                problem.planCheck
+                  ? undefined
+                  : {
+                      code: engine === "sql" ? problem.sql : problem.mongo!,
+                      ordered: problem.ordered,
+                    }
+              }
               answer={engine === "sql" ? problem.sql : problem.mongo}
               onSolved={() => markSolved(problem.id, engine)}
             />
@@ -132,6 +147,11 @@ function ProblemView({ problem }: { problem: DbProblem }) {
             />
           </aside>
         </div>
+        {problem.planCheck && (
+          <p className="mt-3 font-mono text-[11px] text-faint">
+            Checked on the query plan · indexes you create are rolled back after every run.
+          </p>
+        )}
         {problem.ordered && (
           <p className="mt-3 font-mono text-[11px] text-faint">
             Row order is checked for this question.
@@ -148,7 +168,7 @@ function ProblemView({ problem }: { problem: DbProblem }) {
 
       <details className="rounded-2xl border border-line bg-panel p-4 sm:p-5">
         <summary className="cursor-pointer font-mono text-xs font-semibold uppercase tracking-wider">
-          Answer and explanation (both databases)
+          {problem.mongo ? "Answer and explanation (both databases)" : "Answer and explanation"}
         </summary>
         <div className="mt-4 grid gap-5 lg:grid-cols-2">
           <div className="min-w-0 space-y-2">
@@ -158,7 +178,12 @@ function ProblemView({ problem }: { problem: DbProblem }) {
           </div>
           <div className="min-w-0 space-y-2">
             <div className="font-mono text-xs font-semibold text-accent">MongoDB</div>
-            <QueryCode code={problem.mongo} lang="js" />
+            <QueryCode code={problem.mongo ?? problem.mongoNote ?? ""} lang="js" />
+            {!problem.mongo && (
+              <p className="font-mono text-[11px] text-faint">
+                For reading: needs a real MongoDB server.
+              </p>
+            )}
             <p className="text-sm leading-relaxed text-muted">{problem.mongoWhy}</p>
           </div>
         </div>

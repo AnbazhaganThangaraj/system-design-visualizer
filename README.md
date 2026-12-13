@@ -26,7 +26,7 @@ Each lesson page has a course sidebar with progress, a live metrics strip, the s
 
 `/coding` groups interview problems by pattern, in JavaScript. Each problem has the statement in plain words, the path from brute force to the optimal idea, an animated walkthrough synced to the solution's code, common mistakes, follow-ups and how to explain it out loud. **Try it yourself** runs your code against tests in a Web Worker (stopped after 3 s, so infinite loops are safe). Problems you submitted yourself also show your solution with a review.
 
-So far: **Arrays & hashing** (Valid Anagram, Two Sum, Contains Duplicate, First Unique Character, Majority Element, Group Anagrams, Intersection of Two Arrays, Length of Last Word). Code lives in `src/coding/`; `coding.test.ts` checks every reference solution, example and walkthrough.
+So far: **Array & string basics** (13 classic JavaScript interview programs: find and remove duplicates, second largest, missing number, min and max, move zeros, max consecutive 1s, flatten, sum, reverse a string, palindrome, longest word, character frequency), **Arrays & hashing** (Valid Anagram, Two Sum, Contains Duplicate, First Unique Character, Majority Element, Group Anagrams, Intersection of Two Arrays, Length of Last Word) and **Two pointers** (Valid Palindrome, Two Sum II, Remove Duplicates from Sorted Array, Squares of a Sorted Array, Merge Sorted Array, Container With Most Water, 3Sum). Code lives in `src/coding/`; `coding.test.ts` checks every reference solution, example and walkthrough.
 
 ## Databases (PostgreSQL + MongoDB)
 
@@ -35,7 +35,7 @@ So far: **Arrays & hashing** (Valid Anagram, Two Sum, Contains Duplicate, First 
 - **PostgreSQL** is real PostgreSQL compiled to WebAssembly ([PGlite](https://pglite.dev)), loaded only on the first SQL run. Every run is wrapped in a transaction that's rolled back, so writes never change the data.
 - **MongoDB** queries use mongosh syntax (`db.orders.find(…)`, `aggregate([…])`) on an in-memory engine ([mingo](https://github.com/kofrasa/mingo)) in a Web Worker. Aggregations can be stepped through stage by stage. Indexes and `explain()` are taught, not executed.
 
-Sections: **MongoDB basics** (4 lessons for MongoDB from zero), **Practice** (24 questions in 5 levels: basics, aggregates, joins, subqueries/CTEs, window functions; each answered in both databases with explanations; your result is checked against the reference), **Interview FAQ** (36 questions with an answer to say out loud, runnable examples and the likely follow-up) and a **Playground**. Code lives in `src/databases/`; `databases.test.ts` proves every SQL and MongoDB answer returns the same rows and every FAQ and dictionary example runs.
+Sections: **MongoDB basics** (4 lessons for MongoDB from zero), **Practice** (29 questions in 6 levels: basics, aggregates, joins, subqueries/CTEs, window functions, indexes and EXPLAIN; answered in both databases with explanations; results are checked against the reference, and the index questions are checked on the real query plan over a 100,000-row table), **Interview FAQ** (47 questions with an answer to say out loud, runnable examples and the likely follow-up) and a **Playground**. Code lives in `src/databases/`; `databases.test.ts` proves every SQL and MongoDB answer returns the same rows and every FAQ and dictionary example runs.
 
 ## Private work section (local only)
 

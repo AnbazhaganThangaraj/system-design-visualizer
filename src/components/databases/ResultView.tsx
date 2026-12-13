@@ -39,7 +39,9 @@ export function ResultGrid({ table, caption }: { table: ResultTable; caption?: s
                   return (
                     <td
                       key={j}
-                      className={`max-w-[22rem] truncate whitespace-nowrap px-3 py-1 ${s === "null" ? "italic text-faint" : ""}`}
+                      className={`whitespace-pre px-3 py-1 ${
+                        table.columns.length > 1 ? "max-w-[22rem] truncate" : ""
+                      } ${s === "null" ? "italic text-faint" : ""}`}
                       title={s}
                     >
                       {s}

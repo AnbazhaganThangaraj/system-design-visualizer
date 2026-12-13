@@ -39,7 +39,9 @@ describe.each(allProblems.map((p) => [p.id, p] as const))("%s", (_id, p) => {
       }
       const last = frames[frames.length - 1].result;
       const expected = p.fn(...(structuredClone(ex.args) as never[]));
-      expect(last, ex.input).toBe(Array.isArray(expected) ? show(expected) : String(expected));
+      expect(last, ex.input).toBe(
+        typeof expected === "object" && expected !== null ? show(expected) : String(expected),
+      );
     }
   });
 

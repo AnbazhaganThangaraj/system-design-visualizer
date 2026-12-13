@@ -1,6 +1,11 @@
 import { useState, type KeyboardEvent } from "react";
 import { runQuery, runReference, type Engine } from "../../databases/engine";
-import { compareTables, type RunOutput, type Verdict } from "../../databases/engine/result";
+import {
+  checkPlan,
+  compareTables,
+  type RunOutput,
+  type Verdict,
+} from "../../databases/engine/result";
 import { ENGINE_LABEL, STARTER } from "../../databases/engine/labels";
 import { useDbStore } from "../../store/dbStore";
 import { ResultGrid, StageViewer } from "./ResultView";
@@ -12,13 +17,23 @@ interface Props {
   initial?: string;
   /** When set, the result is checked against this reference answer. */
   reference?: { code: string; ordered: boolean };
+  /** When set, the EXPLAIN plan is checked instead of the rows. */
+  planCheck?: { contains: string[]; forbids: string[] };
   /** The full answer, for the "Load answer" button. */
   answer?: string;
   onSolved?: () => void;
 }
 
 /** Editor + Run + result for one engine. */
-export function QueryRunner({ engine, storageKey, initial, reference, answer, onSolved }: Props) {
+export function QueryRunner({
+  engine,
+  storageKey,
+  initial,
+  reference,
+  planCheck,
+  answer,
+  onSolved,
+}: Props) {
   const draft = useDbStore((s) => s.drafts[storageKey]);
   const setDraft = useDbStore((s) => s.setDraft);
   const code = draft ?? initial ?? STARTER[engine];
@@ -42,7 +57,13 @@ export function QueryRunner({ engine, storageKey, initial, reference, answer, on
     setFirstLoad(false);
     setOut(r);
     setVerdict(null);
-    if (reference && r.table) {
+    if (planCheck && r.table) {
+      const v = checkPlan(r.table, planCheck);
+      setVerdict(v);
+      if (v.ok) onSolved?.();
+    } else if (planCheck && !r.error) {
+      setVerdict({ ok: false, reason: "No query plan in the result. End with EXPLAIN SELECT …" });
+    } else if (reference && r.table) {
       const ref = await runReference(engine, reference.code);
       setExpected(ref);
       if (ref.table) {
@@ -76,10 +97,10 @@ export function QueryRunner({ engine, storageKey, initial, reference, answer, on
       <div className="flex flex-wrap gap-2 font-mono text-xs">
         <button
           type="button"
-          onClick={() => load(STARTER[engine])}
+          onClick={() => load(initial ?? STARTER[engine])}
           className="rounded-lg border border-line px-2.5 py-1.5 hover:bg-panel-2"
         >
-          Blank
+          {initial ? "Start over" : "Blank"}
         </button>
         {answer && (
           <button

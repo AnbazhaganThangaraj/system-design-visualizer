@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { mongoCollections } from "./data/seed";
 import { runMongo } from "./engine/mongo";
 import { runSql } from "./engine/postgres";
-import { compareTables, normalizeValue } from "./engine/result";
+import { checkPlan, compareTables, normalizeValue } from "./engine/result";
 import { DICTIONARY } from "./dictionary";
 import { faqs } from "./faq";
 import { levels, problems } from "./problems";
@@ -18,14 +18,29 @@ describe("practice problems", () => {
       ).toBe(true);
   });
 
-  it.each(problems.map((p) => [p.id, p] as const))(
+  it.each(problems.filter((p) => p.planCheck).map((p) => [p.id, p] as const))(
+    "%s: the slow query fails the plan check and the answer passes it",
+    async (_id, p) => {
+      const slow = await runSql(p.slow!);
+      expect(slow.error, slow.error).toBeUndefined();
+      expect(checkPlan(slow.table!, p.planCheck!).ok, "slow query already passes").toBe(false);
+      const fast = await runSql(p.sql);
+      expect(fast.error, fast.error).toBeUndefined();
+      const v = checkPlan(fast.table!, p.planCheck!);
+      expect(v.ok, `${v.reason}\n${fast.table!.rows.join("\n")}`).toBe(true);
+      // The index was rolled back: the slow query is slow again.
+      expect(checkPlan((await runSql(p.slow!)).table!, p.planCheck!).ok).toBe(false);
+    },
+  );
+
+  it.each(problems.filter((p) => p.mongo).map((p) => [p.id, p] as const))(
     "%s: SQL and MongoDB answers return the same rows",
     async (_id, p) => {
       const sql = await runSql(p.sql);
       expect(sql.error, `SQL: ${sql.error}`).toBeUndefined();
       expect(sql.table?.rows.length, "SQL returned no rows").toBeGreaterThan(0);
 
-      const mongo = runMongo(p.mongo, mongoCollections());
+      const mongo = runMongo(p.mongo!, mongoCollections());
       expect(mongo.error, `Mongo: ${mongo.error}`).toBeUndefined();
 
       const verdict = compareTables(sql.table!, mongo.table!, p.ordered);
